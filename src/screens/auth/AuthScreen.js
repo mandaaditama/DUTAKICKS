@@ -107,16 +107,6 @@ export default function AuthScreen() {
             />
           </View>
 
-          {mode === 'register' ? (
-            <View style={styles.intro}>
-              <Text style={styles.title}>Create Account</Text>
-              <Text style={styles.subtitle}>
-                Buat akun untuk memulai perjalananmu di DutaKicks.
-              </Text>
-              <View style={styles.titleAccent} />
-            </View>
-          ) : null}
-
           <View style={[styles.form, mode === 'login' && styles.loginForm]}>
             {mode === 'register' ? (
               <>
@@ -256,7 +246,7 @@ export default function AuthScreen() {
                   ? 'Memproses...'
                   : mode === 'login'
                     ? 'Login with Email'
-                    : 'Daftar & Buat Profil'}
+                    : 'Register'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -289,7 +279,7 @@ export default function AuthScreen() {
             </>
           ) : null}
 
-          <View style={styles.footer}>
+          <View style={[styles.footer, mode === 'register' && styles.registerFooter]}>
             <View style={styles.registerRow}>
               <Text style={styles.registerPrompt}>
                 {mode === 'login' ? 'Don’t have an account?' : 'Sudah punya akun?'}
@@ -306,7 +296,7 @@ export default function AuthScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
-            <Text style={styles.version}>Version 1.0.0</Text>
+            {mode === 'login' ? <Text style={styles.version}>Version 1.0.0</Text> : null}
           </View>
 
           {mode === 'login' ? (
@@ -459,6 +449,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   footer: { alignItems: 'center', marginTop: 21, paddingHorizontal: 20 },
+  registerFooter: { marginTop: 30 },
   bottomDecoration: {
     height: 130,
     marginTop: 8,
