@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Badge, Card, HeaderBar, OutlineButton, PriceText, PrimaryButton } from '../../components/UI';
 import { useApp } from '../../context/AppContext';
-import { COLORS, FONTS, RADIUS } from '../../theme/tokens';
+import { COLORS, FONTS } from '../../theme/tokens';
 
 export default function SellerIncomingOrdersSlaScreen({ navigation }) {
   const { activeOrder } = useApp();
@@ -53,7 +53,7 @@ export default function SellerIncomingOrdersSlaScreen({ navigation }) {
             <Badge label="TAHAP INSPEKSI 27 TITIK" variant="amber" icon="fact-check" />
             <Text style={styles.boldText}>#ORD-98190</Text>
           </View>
-          <Text style={styles.prodTitle}>Nike Dunk Low Retro 'White Black Panda'</Text>
+          <Text style={styles.prodTitle}>Nike Dunk Low Retro &apos;White Black Panda&apos;</Text>
           <Text style={styles.metaText}>EU 42 • Tiba di DutaHub Cilandak • Est. Selesai: 4 Jam lagi</Text>
           <PriceText value={1650000} style={{ fontSize: 15, marginTop: 6 }} />
         </Card>

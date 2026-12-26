@@ -23,6 +23,8 @@ export default function ProfileScreen() {
   const [bankAccount, setBankAccount] = useState(user?.bankAccount || '');
   const [bankHolder, setBankHolder] = useState(user?.bankHolder || user?.fullName || '');
   const [savedMsg, setSavedMsg] = useState('');
+  const [saving, setSaving] = useState(false);
+  const canEditProfile = Boolean(user && !user.isDemo && isSupabaseConfigured);
 
   const roleLabel =
     user?.role === 'admin'
@@ -39,11 +41,35 @@ export default function ProfileScreen() {
     .toUpperCase();
 
   async function handleSave() {
-    const { error } = await updateProfile({ fullName, username, bankName, bankAccount, bankHolder });
-    if (error) return Alert.alert('Gagal menyimpan profil', error);
+    if (!fullName.trim() || !username.trim()) {
+      Alert.alert('Profil belum lengkap', 'Nama lengkap dan username wajib diisi.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const { error } = await updateProfile({ fullName, username, bankName, bankAccount, bankHolder });
+      if (error) {
+        Alert.alert('Gagal menyimpan profil', error);
+        return;
+      }
+      setEditing(false);
+      setSavedMsg('Profil berhasil disimpan.');
+      setTimeout(() => setSavedMsg(''), 3000);
+    } catch (error) {
+      Alert.alert('Gagal menyimpan profil', error.message || 'Silakan coba lagi.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function cancelEditing() {
+    setFullName(user?.fullName || '');
+    setUsername(user?.username || '');
+    setBankName(user?.bankName || '');
+    setBankAccount(user?.bankAccount || '');
+    setBankHolder(user?.bankHolder || user?.fullName || '');
     setEditing(false);
-    setSavedMsg('Profil berhasil disimpan.');
-    setTimeout(() => setSavedMsg(''), 3000);
   }
 
   function hapusAkun() {
@@ -64,15 +90,12 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.container}>
-      <HeaderBar
-        title="Profil Akun"
-        subtitle={user?.isDemo ? 'Mode Demo Lokal' : isSupabaseConfigured ? 'Terhubung ke Supabase' : 'Lokal'}
-        rightIcon="logout"
-        onRightPress={signOut}
-      />
+      <HeaderBar title="DutaKicks" showBrandMark={false} />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        {/* Obsidian Profile Card */}
+        <Text style={styles.pageTitle}>Profil Akun</Text>
+        <Text style={styles.pageSubtitle}>Kelola informasi akun dan rekening payout.</Text>
+
         <Card style={{ backgroundColor: COLORS.obsidian, borderColor: COLORS.obsidian }}>
           <View style={styles.profileTop}>
             <View style={styles.avatar}>
@@ -87,7 +110,6 @@ export default function ProfileScreen() {
               <Text style={styles.handle}>{user?.username} • {user?.email}</Text>
             </View>
           </View>
-
         </Card>
 
         {savedMsg ? (
@@ -100,12 +122,24 @@ export default function ProfileScreen() {
         <Card style={{ marginTop: 14 }}>
           <View style={styles.rowBetween}>
             <Text style={styles.sectionTitle}>Informasi Akun & Rekening Payout</Text>
-            <TouchableOpacity onPress={() => setEditing(!editing)}>
-              <Text style={styles.editLink}>{editing ? 'Batal' : 'Edit Profil'}</Text>
+            <TouchableOpacity
+              onPress={() => (editing ? cancelEditing() : setEditing(true))}
+              disabled={!canEditProfile || saving}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.editLink, !canEditProfile && styles.disabledEditLink]}>
+                {editing ? 'Batal' : canEditProfile ? 'Edit Profil' : 'Akun asli diperlukan'}
+              </Text>
             </TouchableOpacity>
           </View>
 
-          {editing ? (
+          {!canEditProfile ? (
+            <Text style={styles.editNotice}>
+              Gunakan akun Supabase aktif untuk mengedit profil dan menyimpan perubahan.
+            </Text>
+          ) : null}
+
+          {editing && canEditProfile ? (
             <View style={{ marginTop: 10 }}>
               <Text style={styles.inputLabel}>Nama Lengkap</Text>
               <TextInput value={fullName} onChangeText={setFullName} style={styles.input} />
@@ -123,10 +157,11 @@ export default function ProfileScreen() {
               <TextInput value={bankHolder} onChangeText={setBankHolder} style={styles.input} />
 
               <PrimaryButton
-                title="Simpan Perubahan Profil"
+                title={saving ? 'Menyimpan...' : 'Simpan Perubahan Profil'}
                 icon="save"
                 variant="emerald"
                 onPress={handleSave}
+                disabled={saving}
                 style={{ marginTop: 14 }}
               />
             </View>
@@ -164,6 +199,14 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.canvas },
+  pageTitle: { fontFamily: FONTS.displayBold, fontSize: 28, color: COLORS.textDark },
+  pageSubtitle: {
+    fontFamily: FONTS.bodyRegular,
+    fontSize: 14,
+    color: COLORS.textSubtle,
+    marginTop: 2,
+    marginBottom: 18,
+  },
   profileTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: {
     width: 54,
@@ -179,6 +222,14 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { fontFamily: FONTS.displayBold, fontSize: 14, color: COLORS.textDark },
   editLink: { fontFamily: FONTS.displayBold, fontSize: 12, color: COLORS.crimson },
+  disabledEditLink: { color: COLORS.textSubtle },
+  editNotice: {
+    marginTop: 8,
+    fontFamily: FONTS.bodyRegular,
+    fontSize: 12,
+    lineHeight: 18,
+    color: COLORS.textSubtle,
+  },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

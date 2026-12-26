@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { MaterialIcons } from '@expo/vector-icons';
 import { Badge, Card, HeaderBar, PriceText, PrimaryButton } from '../../components/UI';
 import { useApp } from '../../context/AppContext';
-import { COLORS, FONTS, RADIUS, formatRp } from '../../theme/tokens';
+import { COLORS, FONTS, formatRp } from '../../theme/tokens';
 
 const CHECKLIST = [
   {

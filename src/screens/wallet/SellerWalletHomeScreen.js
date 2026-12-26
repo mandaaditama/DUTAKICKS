@@ -62,7 +62,7 @@ export default function SellerWalletHomeScreen({ navigation }) {
             <Badge label="1 Penawaran Panas â€¢ 18 Jam" variant="crimson" icon="timer" />
           </View>
           <Text style={[styles.prodTitle, { marginTop: 8 }]}>
-            AJ1 Retro High OG 'Chicago' (EU 42 / US 8.5)
+            AJ1 Retro High OG &apos;Chicago&apos; (EU 42 / US 8.5)
           </Text>
           <Text style={styles.metaText}>
             ID #TD-4409 â€¢ Dana Pre-Funded â€¢ Pembeli: @sneakerhead_jkt (â˜… 5.0)
@@ -92,7 +92,7 @@ export default function SellerWalletHomeScreen({ navigation }) {
               />
               <OutlineButton
                 title="Tawar Balik"
-                onPress={() => navigation.navigate('KatalogTab')}
+                onPress={() => navigation.navigate('SellerProTab')}
                 style={{ flex: 1, paddingVertical: 10 }}
               />
             </View>

@@ -26,6 +26,17 @@ const SOCIAL_OPTIONS = [
   { id: 'facebook', label: 'Login with Facebook', icon: 'facebook', color: '#1877F2' },
 ];
 
+function getLoginErrorMessage(error) {
+  const message = String(error || '');
+  if (message.toLowerCase().includes('invalid login credentials')) {
+    return 'Email atau kata sandi tidak cocok. Untuk admin, pastikan akun sudah dibuat di Supabase Authentication > Users dan gunakan kata sandi akun tersebut.';
+  }
+  if (message.toLowerCase().includes('email not confirmed')) {
+    return 'Email akun belum dikonfirmasi. Konfirmasi email terlebih dahulu di Supabase atau melalui email masuk.';
+  }
+  return message || 'Login gagal. Periksa koneksi lalu coba lagi.';
+}
+
 export default function AuthScreen() {
   const { signIn, signUp } = useApp();
   const [mode, setMode] = useState('login');
@@ -54,7 +65,7 @@ export default function AuthScreen() {
     try {
       if (mode === 'login') {
         const res = await signIn({ email, password });
-        if (res.error) setMessage({ type: 'error', text: res.error });
+        if (res.error) setMessage({ type: 'error', text: getLoginErrorMessage(res.error) });
       } else {
         const res = await signUp({ email, password, fullName, username, role });
         if (res.error) {
@@ -299,16 +310,6 @@ export default function AuthScreen() {
             {mode === 'login' ? <Text style={styles.version}>Version 1.0.0</Text> : null}
           </View>
 
-          {mode === 'login' ? (
-            <View style={styles.bottomDecoration}>
-              <Image
-                source={require('../../../assets/login-footer.png')}
-                style={styles.bottomDecorationImage}
-                resizeMode="contain"
-                accessibilityLabel="Dekorasi gelombang merah dan hitam"
-              />
-            </View>
-          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -450,19 +451,6 @@ const styles = StyleSheet.create({
   },
   footer: { alignItems: 'center', marginTop: 21, paddingHorizontal: 20 },
   registerFooter: { marginTop: 30 },
-  bottomDecoration: {
-    height: 130,
-    marginTop: 8,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  bottomDecorationImage: {
-    position: 'absolute',
-    left: 0,
-    bottom: 0,
-    width: '100%',
-    aspectRatio: 2,
-  },
   registerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   registerPrompt: {
     color: COLORS.textSubtle,

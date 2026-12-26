@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Badge, Card, HeaderBar, PrimaryButton } from '../../components/UI';
 import { useApp } from '../../context/AppContext';
-import { COLORS, FONTS, RADIUS } from '../../theme/tokens';
+import { COLORS, FONTS } from '../../theme/tokens';
 
 export default function AdminCurationBenchScreen({ navigation }) {
   const { activeOrder } = useApp();

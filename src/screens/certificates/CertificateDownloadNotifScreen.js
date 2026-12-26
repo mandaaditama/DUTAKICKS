@@ -2,7 +2,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Badge, Card, HeaderBar, OutlineButton, PrimaryButton } from '../../components/UI';
-import { COLORS, FONTS, RADIUS } from '../../theme/tokens';
+import { COLORS, FONTS } from '../../theme/tokens';
 
 export default function CertificateDownloadNotifScreen({ navigation }) {
   return (

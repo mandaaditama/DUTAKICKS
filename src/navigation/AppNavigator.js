@@ -44,7 +44,6 @@ import SellerHomeScreen from '../screens/seller/SellerHomeScreen';
 import SellerListingsScreen from '../screens/seller/SellerListingsScreen';
 import SellerSellFormScreen from '../screens/seller/SellerSellFormScreen';
 import SellerListingSuccessScreen from '../screens/seller/SellerListingSuccessScreen';
-import SellerIncomingOfferScreen from '../screens/seller/SellerIncomingOfferScreen';
 import SellerIncomingOrdersSlaScreen from '../screens/seller/SellerIncomingOrdersSlaScreen';
 import SellerResiHubScreen from '../screens/seller/SellerResiHubScreen';
 import SellerShippingToHubScreen from '../screens/seller/SellerShippingToHubScreen';
@@ -59,6 +58,7 @@ import SellerReceiptPdfViewerScreen from '../screens/seller/SellerReceiptPdfView
 
 // DutaHub Admin & Sengketa (8 layar baru)
 import AdminInboundQueueScreen from '../screens/admin/AdminInboundQueueScreen';
+import AdminOperationsDashboardScreen from '../screens/admin/AdminOperationsDashboardScreen';
 import AdminCurationBenchScreen from '../screens/admin/AdminCurationBenchScreen';
 import AdminSpectrometerLogScreen from '../screens/admin/AdminSpectrometerLogScreen';
 import AdminCertificateReleaseScreen from '../screens/admin/AdminCertificateReleaseScreen';
@@ -70,7 +70,6 @@ import AdminBapPdfPage2Screen from '../screens/admin/AdminBapPdfPage2Screen';
 const Tab = createBottomTabNavigator();
 const CatalogStack = createNativeStackNavigator();
 const OrdersStack = createNativeStackNavigator();
-const CertStack = createNativeStackNavigator();
 const WalletStack = createNativeStackNavigator();
 const SellerProStack = createNativeStackNavigator();
 const AdminStack = createNativeStackNavigator();
@@ -104,18 +103,6 @@ function OrdersNavigator() {
   );
 }
 
-function CertNavigator() {
-  return (
-    <CertStack.Navigator screenOptions={{ headerShown: false }}>
-      <CertStack.Screen name="SertifikatDigital" component={CertificateDigitalScreen} />
-      <CertStack.Screen name="EksporSertifikatPdf" component={CertificatePdfExportScreen} />
-      <CertStack.Screen name="NotifikasiDownloadSertifikat" component={CertificateDownloadNotifScreen} />
-      <CertStack.Screen name="PdfViewerSertifikatHal1" component={CertificatePdfPage1Screen} />
-      <CertStack.Screen name="PdfViewerSertifikatHal2" component={CertificatePdfPage2Screen} />
-    </CertStack.Navigator>
-  );
-}
-
 function WalletNavigator() {
   return (
     <WalletStack.Navigator screenOptions={{ headerShown: false }}>
@@ -134,9 +121,9 @@ function SellerProNavigator() {
   return (
     <SellerProStack.Navigator screenOptions={{ headerShown: false }}>
       <SellerProStack.Screen name="SellerProDashboard" component={SellerHomeScreen} />
+      <SellerProStack.Screen name="SellerDompet" component={WalletNavigator} />
       <SellerProStack.Screen name="SellerFormPasangJual" component={SellerSellFormScreen} />
       <SellerProStack.Screen name="SellerListingBerhasil" component={SellerListingSuccessScreen} />
-      <SellerProStack.Screen name="SellerPenawaranMasuk" component={SellerIncomingOfferScreen} />
       <SellerProStack.Screen name="SellerPesananMasukSla" component={SellerIncomingOrdersSlaScreen} />
       <SellerProStack.Screen name="SellerDetailResiHub" component={SellerResiHubScreen} />
       <SellerProStack.Screen name="SellerStatusKeHub" component={SellerShippingToHubScreen} />
@@ -155,7 +142,8 @@ function SellerProNavigator() {
 function AdminNavigator() {
   return (
     <AdminStack.Navigator screenOptions={{ headerShown: false }}>
-      <AdminStack.Screen name="AdminAntreanInbound" component={AdminInboundQueueScreen} />
+      <AdminStack.Screen name="AdminAntreanInbound" component={AdminOperationsDashboardScreen} />
+      <AdminStack.Screen name="AdminLabLegacy" component={AdminInboundQueueScreen} />
       <AdminStack.Screen name="AdminMejaKurasi" component={AdminCurationBenchScreen} />
       <AdminStack.Screen name="AdminLogSpektrometer" component={AdminSpectrometerLogScreen} />
       <AdminStack.Screen name="AdminPenerbitanSertifikat" component={AdminCertificateReleaseScreen} />
@@ -207,7 +195,7 @@ export default function AppNavigator() {
             marginBottom: 4,
           },
           tabBarStyle: {
-            height: 62,
+            minHeight: 62,
             paddingTop: 6,
             borderTopColor: COLORS.borderDefault,
             backgroundColor: COLORS.white,
@@ -217,8 +205,6 @@ export default function AppNavigator() {
               KatalogTab: 'storefront',
               PesananTab: 'local-shipping',
               BarangSayaTab: 'inventory-2',
-              SertifikatTab: 'verified-user',
-              DompetTab: 'account-balance-wallet',
               SellerProTab: 'home',
               DutaHubTab: 'biotech',
               ProfilTab: 'person',
@@ -241,10 +227,7 @@ export default function AppNavigator() {
           </>
         )}
         {user.role === 'admin' && (
-          <>
-            <Tab.Screen name="DutaHubTab" component={AdminNavigator} options={{ title: 'Verifikasi' }} />
-            <Tab.Screen name="PesananTab" component={PesananScreen} options={{ title: 'Pesanan' }} />
-          </>
+          <Tab.Screen name="DutaHubTab" component={AdminNavigator} options={{ title: 'Operasional' }} />
         )}
         <Tab.Screen name="ProfilTab" component={ProfileScreen} options={{ title: 'Profil' }} />
       </Tab.Navigator>

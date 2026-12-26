@@ -1,20 +1,55 @@
-﻿import React, { useCallback, useState } from 'react';
-import { FlatList, Image, Text, TouchableOpacity } from 'react-native';
+﻿import React, { useCallback, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Card } from '../../components/UI';
 import { supabase } from '../../lib/supabase';
-import { formatRp } from '../../theme/tokens';
+import { COLORS, FONTS, RADIUS, formatRp } from '../../theme/tokens';
 
 export default function CatalogHomeScreen({ navigation }) {
   const [items, setItems] = useState([]);
   const [pesan, setPesan] = useState('Memuat...');
   const [loading, setLoading] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [selectedBrand, setSelectedBrand] = useState(null);
+  const [sortOrder, setSortOrder] = useState('asc');
+
+  const brands = useMemo(
+    () => [...new Set(items.map((item) => item.brand).filter(Boolean))]
+      .sort((first, second) => first.localeCompare(second)),
+    [items]
+  );
+  const visibleItems = useMemo(() => {
+    const query = searchText.trim().toLowerCase();
+    return items
+      .filter((item) => !selectedBrand || item.brand === selectedBrand)
+      .filter((item) => (
+        !query
+        || `${item.name} ${item.brand} ${item.sku}`.toLowerCase().includes(query)
+      ))
+      .sort((first, second) => (
+        sortOrder === 'asc'
+          ? first.lowestAsk - second.lowestAsk
+          : second.lowestAsk - first.lowestAsk
+      ));
+  }, [items, searchText, selectedBrand, sortOrder]);
 
   const load = useCallback(async () => {
     if (!supabase) {
       setLoading(false);
       setItems([]);
+      setSelectedBrand(null);
       setPesan('Supabase belum dikonfigurasi.');
       return;
     }
@@ -22,29 +57,49 @@ export default function CatalogHomeScreen({ navigation }) {
     setLoading(true);
     const { data: listings, error: listingError } = await supabase
       .from('dk_listings')
-      .select('sneaker_id,price')
+      .select('sneaker_id,eu_size,us_size,price')
       .eq('status', 'available')
       .order('price');
     if (listingError) {
       setLoading(false);
       setItems([]);
+      setSelectedBrand(null);
       setPesan(listingError.message);
       return;
     }
 
     const lowestPriceBySneaker = new Map();
-    (listings || []).forEach(({ sneaker_id, price }) => {
+    const listedSizesBySneaker = new Map();
+    (listings || []).forEach(({ sneaker_id, eu_size, us_size, price }) => {
       const currentPrice = lowestPriceBySneaker.get(sneaker_id);
       const listingPrice = Number(price);
       if (currentPrice === undefined || listingPrice < currentPrice) {
         lowestPriceBySneaker.set(sneaker_id, listingPrice);
       }
+
+      const sizes = listedSizesBySneaker.get(sneaker_id) || new Map();
+      const currentSize = sizes.get(eu_size);
+      if (!currentSize) {
+        sizes.set(eu_size, {
+          eu: eu_size,
+          us: us_size,
+          askPrice: listingPrice,
+          stock: 1,
+        });
+      } else {
+        currentSize.stock += 1;
+        if (listingPrice < currentSize.askPrice) {
+          currentSize.askPrice = listingPrice;
+        }
+      }
+      listedSizesBySneaker.set(sneaker_id, sizes);
     });
 
     const sneakerIds = [...lowestPriceBySneaker.keys()];
     if (sneakerIds.length === 0) {
       setLoading(false);
       setItems([]);
+      setSelectedBrand(null);
       setPesan('Belum ada sepatu yang dijual.');
       return;
     }
@@ -56,30 +111,42 @@ export default function CatalogHomeScreen({ navigation }) {
         .in('id', sneakerIds),
       supabase
         .from('sneaker_sizes')
-        .select('sneaker_id,eu_size,us_size,uk_size,cm_size,ask_price,stock_count,is_ready_ship,is_bid_only')
+        .select('sneaker_id,eu_size,uk_size,cm_size')
         .in('sneaker_id', sneakerIds),
     ]);
     setLoading(false);
     if (sneakerResult.error || sizeResult.error) {
       setItems([]);
+      setSelectedBrand(null);
       setPesan(sneakerResult.error?.message || sizeResult.error.message);
       return;
     }
 
-    const sizesBySneaker = new Map();
+    const sizeDetailsBySneaker = new Map();
     (sizeResult.data || []).forEach((size) => {
-      const sizes = sizesBySneaker.get(size.sneaker_id) || [];
-      sizes.push({
-        eu: size.eu_size,
-        us: size.us_size,
-        uk: size.uk_size,
-        cm: size.cm_size,
-        askPrice: size.ask_price ? Number(size.ask_price) : null,
-        stock: size.stock_count,
-        readyShip: size.is_ready_ship,
-        bidOnly: size.is_bid_only,
-      });
-      sizesBySneaker.set(size.sneaker_id, sizes);
+      const sizes = sizeDetailsBySneaker.get(size.sneaker_id) || new Map();
+      sizes.set(size.eu_size, size);
+      sizeDetailsBySneaker.set(size.sneaker_id, sizes);
+    });
+
+    const sizesBySneaker = new Map();
+    listedSizesBySneaker.forEach((listedSizes, sneakerId) => {
+      const sizeDetails = sizeDetailsBySneaker.get(sneakerId) || new Map();
+      const sizes = [...listedSizes.values()]
+        .map((size) => {
+          const details = sizeDetails.get(size.eu);
+          return {
+            ...size,
+            uk: details?.uk_size || null,
+            cm: details?.cm_size || null,
+            bidOnly: false,
+          };
+        })
+        .sort((first, second) => (
+          Number(String(first.eu).replace(/^EU\s*/i, ''))
+          - Number(String(second.eu).replace(/^EU\s*/i, ''))
+        ));
+      sizesBySneaker.set(sneakerId, sizes);
     });
 
     const products = (sneakerResult.data || [])
@@ -105,20 +172,137 @@ export default function CatalogHomeScreen({ navigation }) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
+    <SafeAreaView style={styles.container}>
+      <View style={styles.controls}>
+        <Text style={styles.pageTitle}>Katalog Sepatu</Text>
+        <Text style={styles.subtitle}>Temukan sepatu dari listing penjual.</Text>
+
+        <View style={styles.searchWrap}>
+          <MaterialIcons name="search" size={21} color={COLORS.textSubtle} />
+          <TextInput
+            value={searchText}
+            onChangeText={setSearchText}
+            placeholder="Cari nama, brand, atau SKU"
+            placeholderTextColor={COLORS.textSubtle}
+            style={styles.searchInput}
+            returnKeyType="search"
+            accessibilityLabel="Cari produk berdasarkan nama, brand, atau SKU"
+          />
+          {searchText ? (
+            <TouchableOpacity
+              onPress={() => setSearchText('')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Hapus pencarian"
+            >
+              <MaterialIcons name="close" size={19} color={COLORS.textSubtle} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <View style={styles.filterHeading}>
+          <Text style={styles.filterLabel}>Brand</Text>
+          <Text style={styles.resultCount}>{visibleItems.length} produk</Text>
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.brandFilters}
+        >
+          <TouchableOpacity
+            onPress={() => setSelectedBrand(null)}
+            style={[styles.brandChip, !selectedBrand && styles.brandChipActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !selectedBrand }}
+          >
+            <Text style={[styles.brandChipText, !selectedBrand && styles.brandChipTextActive]}>
+              Semua
+            </Text>
+          </TouchableOpacity>
+          {brands.map((brand) => {
+            const active = selectedBrand === brand;
+            return (
+              <TouchableOpacity
+                key={brand}
+                onPress={() => setSelectedBrand(active ? null : brand)}
+                style={[styles.brandChip, active && styles.brandChipActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.brandChipText, active && styles.brandChipTextActive]}>
+                  {brand}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        <View style={styles.sortRow}>
+          <Text style={styles.filterLabel}>Urutkan harga</Text>
+          {[
+            { label: 'Termurah', value: 'asc' },
+            { label: 'Termahal', value: 'desc' },
+          ].map((option) => {
+            const active = sortOrder === option.value;
+            return (
+              <TouchableOpacity
+                key={option.value}
+                onPress={() => setSortOrder(option.value)}
+                style={[styles.sortChip, active && styles.sortChipActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
+                  {option.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
       <FlatList
-        data={items}
+        data={visibleItems}
         keyExtractor={(s) => s.id}
         refreshing={loading}
         onRefresh={load}
-        contentContainerStyle={{ padding: 16 }}
-        ListEmptyComponent={<Text>{pesan}</Text>}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.listContent}
+        ListEmptyComponent={(
+          <View style={styles.emptyState}>
+            {loading ? <ActivityIndicator color={COLORS.crimson} /> : null}
+            <Text style={styles.emptyText}>
+              {loading
+                ? 'Memuat katalog...'
+                : items.length === 0
+                  ? pesan
+                  : 'Tidak ada produk yang cocok dengan pencarian atau filter.'}
+            </Text>
+            {!loading && items.length > 0 ? (
+              <TouchableOpacity
+                onPress={() => {
+                  setSearchText('');
+                  setSelectedBrand(null);
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.clearFilters}>Hapus pencarian dan filter</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        )}
         renderItem={({ item }) => (
-          <TouchableOpacity onPress={() => navigation.navigate('DetailProduk', { sneaker: item })}>
-            <Card style={{ marginBottom: 12 }}>
-              <Image source={{ uri: item.imageUrl }} style={{ height: 160 }} resizeMode="contain" />
-              <Text style={{ fontWeight: '700' }}>{item.name}</Text>
-              <Text>Mulai {formatRp(item.lowestAsk)}</Text>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('DetailProduk', { sneaker: item })}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`Lihat ${item.name}, mulai ${formatRp(item.lowestAsk)}`}
+          >
+            <Card style={styles.productCard}>
+              <Image source={{ uri: item.imageUrl }} style={styles.productImage} resizeMode="contain" />
+              <Text style={styles.brandName}>{item.brand}</Text>
+              <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
+              <Text style={styles.startingPrice}>Mulai {formatRp(item.lowestAsk)}</Text>
             </Card>
           </TouchableOpacity>
         )}
@@ -126,3 +310,59 @@ export default function CatalogHomeScreen({ navigation }) {
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.canvas },
+  controls: { paddingHorizontal: 16, paddingTop: 12 },
+  pageTitle: { fontFamily: FONTS.displayBold, fontSize: 22, color: COLORS.textDark },
+  subtitle: { marginTop: 3, fontFamily: FONTS.bodyRegular, fontSize: 12, color: COLORS.textSubtle },
+  searchWrap: {
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: COLORS.borderDefault,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.white,
+  },
+  searchInput: { flex: 1, padding: 0, fontFamily: FONTS.bodyRegular, fontSize: 13, color: COLORS.textDark },
+  filterHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
+  filterLabel: { fontFamily: FONTS.bodySemiBold, fontSize: 12, color: COLORS.textDark },
+  resultCount: { fontFamily: FONTS.bodyRegular, fontSize: 11, color: COLORS.textSubtle },
+  brandFilters: { gap: 8, paddingVertical: 9 },
+  brandChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.borderDefault,
+    backgroundColor: COLORS.white,
+  },
+  brandChipActive: { backgroundColor: COLORS.obsidian, borderColor: COLORS.obsidian },
+  brandChipText: { fontFamily: FONTS.bodyMedium, fontSize: 11, color: COLORS.textSubtle },
+  brandChipTextActive: { color: COLORS.white },
+  sortRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  sortChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: COLORS.borderDefault,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.white,
+  },
+  sortChipActive: { borderColor: COLORS.crimson, backgroundColor: COLORS.crimsonSoft },
+  sortChipText: { fontFamily: FONTS.bodyMedium, fontSize: 10, color: COLORS.textSubtle },
+  sortChipTextActive: { fontFamily: FONTS.bodySemiBold, color: COLORS.crimsonDark },
+  listContent: { paddingHorizontal: 16, paddingBottom: 16, flexGrow: 1 },
+  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  emptyText: { marginTop: 10, fontFamily: FONTS.bodyRegular, fontSize: 13, color: COLORS.textSubtle, textAlign: 'center' },
+  clearFilters: { marginTop: 12, fontFamily: FONTS.bodySemiBold, fontSize: 12, color: COLORS.crimson },
+  productCard: { marginBottom: 12, padding: 12 },
+  productImage: { width: '100%', height: 150 },
+  brandName: { marginTop: 6, fontFamily: FONTS.bodySemiBold, fontSize: 10, color: COLORS.crimson },
+  productName: { marginTop: 3, fontFamily: FONTS.displayBold, fontSize: 14, lineHeight: 20, color: COLORS.textDark },
+  startingPrice: { marginTop: 7, fontFamily: FONTS.bodySemiBold, fontSize: 12, color: COLORS.textSubtle },
+});
