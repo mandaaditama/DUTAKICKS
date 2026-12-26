@@ -135,12 +135,13 @@ export function PrimaryButton({ title, onPress, icon, style, disabled, variant =
   );
 }
 
-export function OutlineButton({ title, onPress, icon, style }) {
+export function OutlineButton({ title, onPress, icon, style, disabled }) {
   return (
     <TouchableOpacity
       activeOpacity={0.8}
+      disabled={disabled}
       onPress={onPress}
-      style={[styles.btnOutline, style]}
+      style={[styles.btnOutline, disabled && { opacity: 0.45 }, style]}
     >
       {icon ? (
         <MaterialIcons name={icon} size={17} color={COLORS.textDark} style={{ marginRight: 6 }} />

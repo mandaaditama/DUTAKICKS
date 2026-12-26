@@ -40,26 +40,26 @@ export default function SellerProDashboardScreen({ navigation }) {
         {/* Crimson SLA Alert Banner (matching sneakers2.zip) */}
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => navigation.navigate('SellerPesananMasukSla')}
+          onPress={() => navigation.getParent()?.navigate('PesananTab')}
         >
           <View style={styles.crimsonBanner}>
             <View style={styles.rowBetween}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <MaterialIcons name="timer" size={18} color={COLORS.white} />
-                <Text style={styles.crimsonTitle}>Kirim ke Hub Verifikasi</Text>
+                <Text style={styles.crimsonTitle}>Pesanan Masuk</Text>
               </View>
               <View style={styles.timerBadge}>
-                <Text style={styles.timerBadgeText}>14j : 22m</Text>
+                <Text style={styles.timerBadgeText}>Cek status</Text>
               </View>
             </View>
             <Text style={styles.crimsonDesc}>
-              Pesanan #ORD-98214 (Jordan 1 High Chicago) menunggu kirim ke Hub Jakarta Barat.
+              Pembelian dari pelanggan akan muncul di daftar pesanan penjual.
             </Text>
             <View style={styles.crimsonFooter}>
               <View style={styles.whitePillBtn}>
-                <Text style={styles.whitePillText}>Cetak Resi & Kirim →</Text>
+                <Text style={styles.whitePillText}>Lihat pesanan →</Text>
               </View>
-              <Text style={styles.dropoffText}>Hub Dropoff 24 Jam</Text>
+              <Text style={styles.dropoffText}>Diperbarui otomatis</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -86,7 +86,7 @@ export default function SellerProDashboardScreen({ navigation }) {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.actionTile}
-              onPress={() => navigation.navigate('DompetTab', { screen: 'RiwayatMutasiDompet' })}
+              onPress={() => navigation.navigate('SellerDompet', { screen: 'RiwayatMutasiDompet' })}
             >
               <MaterialIcons name="receipt-long" size={20} color={COLORS.textDark} />
               <Text style={styles.tileTitle}>Mutasi</Text>
@@ -164,8 +164,8 @@ export default function SellerProDashboardScreen({ navigation }) {
           <Text style={styles.sectionTitle}>Alur Lengkap Seller Pro (15 Layar)</Text>
           {[
             { label: 'Form Pasang Jual & Kalkulator Bersih', icon: 'calculate', route: 'SellerFormPasangJual' },
-            { label: 'Penawaran Masuk Pembeli (Keputusan Bid)', icon: 'gavel', route: 'SellerPenawaranMasuk' },
-            { label: 'Pesanan Masuk & SLA Pengiriman Hub', icon: 'schedule', route: 'SellerPesananMasukSla' },
+            { label: 'Penawaran Masuk Pembeli (Keputusan Bid)', icon: 'gavel', route: 'BarangSayaTab', parentTab: true },
+            { label: 'Pesanan Masuk & SLA Pengiriman Hub', icon: 'schedule', route: 'PesananTab', parentTab: true },
             { label: 'Cetak Resi & Pilih Kurir ke Hub', icon: 'local-shipping', route: 'SellerDetailResiHub' },
             { label: 'Lacak Pengiriman & Scan Masuk Lab', icon: 'qr-code-scanner', route: 'SellerStatusKeHub' },
             { label: 'Live Meja Kurasi 27 Titik & Pencairan', icon: 'biotech', route: 'SellerUjiFisikMejaLab' },
@@ -173,7 +173,11 @@ export default function SellerProDashboardScreen({ navigation }) {
             <TouchableOpacity
               key={m.route}
               style={styles.menuRow}
-              onPress={() => navigation.navigate(m.route)}
+              onPress={() => (
+                m.parentTab
+                  ? navigation.getParent()?.navigate(m.route)
+                  : navigation.navigate(m.route)
+              )}
             >
               <MaterialIcons name={m.icon} size={20} color={COLORS.obsidian} />
               <Text style={styles.menuText}>{m.label}</Text>

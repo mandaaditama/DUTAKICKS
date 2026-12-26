@@ -1,7 +1,8 @@
 ﻿import React, { useState } from 'react';
 import {
-  Alert,
   Image,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -37,6 +38,8 @@ export default function BidFormScreen({ route, navigation }) {
   );
   const [validityDays, setValidityDays] = useState(3);
   const [submitting, setSubmitting] = useState(false);
+  const [successBid, setSuccessBid] = useState(null);
+  const [submissionError, setSubmissionError] = useState('');
 
   const numericBid = Number(bidAmount.replace(/\D/g, '')) || 0;
   const shippingFee = 25000;
@@ -45,18 +48,49 @@ export default function BidFormScreen({ route, navigation }) {
 
   async function handleSubmit() {
     if (!listingId || numericBid <= 0 || numericBid >= listingPrice) return;
+    setSuccessBid(null);
+    setSubmissionError('');
     setSubmitting(true);
-    const created = await submitBid({
-      listingId,
-      sneaker,
-      euSize: sizeObj?.eu || 'EU 42',
-      amount: numericBid,
-      validityDays,
-      paymentMethod: 'BCA Virtual Account',
+    try {
+      const created = await submitBid({
+        listingId,
+        sneaker,
+        euSize: sizeObj?.eu || 'EU 42',
+        amount: numericBid,
+        validityDays,
+        paymentMethod: 'BCA Virtual Account',
+      });
+      if (created.error) {
+        setSubmissionError(created.error);
+        return;
+      }
+
+      setSuccessBid({
+        id: created.id,
+        bidCode: created.bidCode,
+        amount: numericBid,
+        euSize: sizeObj?.eu || 'EU 42',
+        sneaker,
+      });
+    } catch (error) {
+      setSubmissionError(error?.message || 'Terjadi kesalahan. Silakan coba lagi.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function openMyOffers() {
+    let tabNavigation = navigation.getParent();
+    while (tabNavigation && !tabNavigation.getState?.()?.routeNames?.includes('PesananTab')) {
+      tabNavigation = tabNavigation.getParent?.();
+    }
+    if (!tabNavigation) return;
+
+    tabNavigation.navigate('PesananTab', {
+      screen: 'BerandaRiwayatPesanan',
+      params: { section: 'offers', submittedBid: successBid },
     });
-    setSubmitting(false);
-    if (created.error) return Alert.alert('Gagal mengirim tawaran', created.error);
-    navigation.replace('NotifikasiPenawaran', { bid: created });
+    setSuccessBid(null);
   }
 
   return (
@@ -206,12 +240,63 @@ export default function BidFormScreen({ route, navigation }) {
 
       <View style={styles.bottomBar}>
         <PrimaryButton
-          title={submitting ? 'Mengirim Tawaran...' : `Kirim Tawaran ${formatRp(numericBid)}`}
+          title={
+            submitting
+              ? 'Mengirim Tawaran...'
+            : `Kirim Tawaran ${formatRp(numericBid)}`
+          }
           icon="gavel"
           disabled={submitting || !listingId || numericBid <= 0 || numericBid >= listingPrice}
           onPress={handleSubmit}
         />
       </View>
+      <Modal
+        visible={Boolean(successBid || submissionError)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => { setSuccessBid(null); setSubmissionError(''); }}
+      >
+        <View style={styles.successLayer}>
+          <Pressable
+            style={styles.successBackdrop}
+            onPress={() => { setSuccessBid(null); setSubmissionError(''); }}
+          />
+          <View style={styles.successDialog} accessibilityViewIsModal>
+            {successBid ? (
+              <>
+                <View style={styles.successIcon}>
+                  <MaterialIcons name="check-circle" size={30} color={COLORS.emeraldDark} />
+                </View>
+                <Text style={styles.successTitle}>Penawaran berhasil dikirim</Text>
+                <Text style={styles.successProduct} numberOfLines={2}>{successBid.sneaker?.name}</Text>
+                <PriceText value={successBid.amount} style={styles.successAmount} />
+                <Text style={styles.successDescription}>Status penawaran: menunggu respons penjual.</Text>
+                <PrimaryButton
+                  title="Lihat Tawaran Saya"
+                  icon="handshake"
+                  onPress={openMyOffers}
+                  style={styles.successPrimaryButton}
+                />
+              </>
+            ) : (
+              <>
+                <View style={[styles.successIcon, styles.errorIcon]}>
+                  <MaterialIcons name="error-outline" size={30} color={COLORS.crimsonDark} />
+                </View>
+                <Text style={styles.successTitle}>Penawaran belum terkirim</Text>
+                <Text style={styles.successDescription}>{submissionError}</Text>
+              </>
+            )}
+            <TouchableOpacity
+              onPress={() => { setSuccessBid(null); setSubmissionError(''); }}
+              style={styles.successSecondaryButton}
+              accessibilityRole="button"
+            >
+              <Text style={styles.successSecondaryText}>{successBid ? 'Selesai' : 'Tutup'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -291,6 +376,33 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   totalLabel: { fontFamily: FONTS.displayBold, fontSize: 13, color: COLORS.textDark },
+  successLayer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  successBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(17,17,17,0.48)' },
+  successDialog: {
+    width: '100%',
+    maxWidth: 390,
+    alignItems: 'center',
+    padding: 22,
+    borderRadius: RADIUS.xl,
+    backgroundColor: COLORS.white,
+  },
+  successIcon: {
+    width: 58,
+    height: 58,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.emeraldSoft,
+  },
+  errorIcon: { backgroundColor: COLORS.crimsonSoft },
+  successTitle: { fontFamily: FONTS.displayBold, fontSize: 19, textAlign: 'center', color: COLORS.textDark },
+  successProduct: { marginTop: 8, fontFamily: FONTS.bodyMedium, fontSize: 13, textAlign: 'center', color: COLORS.textSubtle },
+  successAmount: { marginTop: 6, fontSize: 18 },
+  successDescription: { marginTop: 8, fontFamily: FONTS.bodyRegular, fontSize: 12, textAlign: 'center', color: COLORS.textSubtle },
+  successPrimaryButton: { alignSelf: 'stretch', marginTop: 18 },
+  successSecondaryButton: { minHeight: 42, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', marginTop: 4 },
+  successSecondaryText: { fontFamily: FONTS.bodySemiBold, fontSize: 13, color: COLORS.textSubtle },
   bottomBar: {
     position: 'absolute',
     bottom: 0,

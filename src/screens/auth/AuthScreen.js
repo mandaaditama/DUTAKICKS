@@ -26,6 +26,17 @@ const SOCIAL_OPTIONS = [
   { id: 'facebook', label: 'Login with Facebook', icon: 'facebook', color: '#1877F2' },
 ];
 
+function getLoginErrorMessage(error) {
+  const message = String(error || '');
+  if (message.toLowerCase().includes('invalid login credentials')) {
+    return 'Email atau kata sandi tidak cocok. Untuk admin, pastikan akun sudah dibuat di Supabase Authentication > Users dan gunakan kata sandi akun tersebut.';
+  }
+  if (message.toLowerCase().includes('email not confirmed')) {
+    return 'Email akun belum dikonfirmasi. Konfirmasi email terlebih dahulu di Supabase atau melalui email masuk.';
+  }
+  return message || 'Login gagal. Periksa koneksi lalu coba lagi.';
+}
+
 export default function AuthScreen() {
   const { signIn, signUp } = useApp();
   const [mode, setMode] = useState('login');
@@ -54,7 +65,7 @@ export default function AuthScreen() {
     try {
       if (mode === 'login') {
         const res = await signIn({ email, password });
-        if (res.error) setMessage({ type: 'error', text: res.error });
+        if (res.error) setMessage({ type: 'error', text: getLoginErrorMessage(res.error) });
       } else {
         const res = await signUp({ email, password, fullName, username, role });
         if (res.error) {
@@ -106,16 +117,6 @@ export default function AuthScreen() {
               accessibilityLabel="Logo DutaKicks dan sneaker merah putih"
             />
           </View>
-
-          {mode === 'register' ? (
-            <View style={styles.intro}>
-              <Text style={styles.title}>Create Account</Text>
-              <Text style={styles.subtitle}>
-                Buat akun untuk memulai perjalananmu di DutaKicks.
-              </Text>
-              <View style={styles.titleAccent} />
-            </View>
-          ) : null}
 
           <View style={[styles.form, mode === 'login' && styles.loginForm]}>
             {mode === 'register' ? (
@@ -256,7 +257,7 @@ export default function AuthScreen() {
                   ? 'Memproses...'
                   : mode === 'login'
                     ? 'Login with Email'
-                    : 'Daftar & Buat Profil'}
+                    : 'Register'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -289,7 +290,7 @@ export default function AuthScreen() {
             </>
           ) : null}
 
-          <View style={styles.footer}>
+          <View style={[styles.footer, mode === 'register' && styles.registerFooter]}>
             <View style={styles.registerRow}>
               <Text style={styles.registerPrompt}>
                 {mode === 'login' ? 'Don’t have an account?' : 'Sudah punya akun?'}
@@ -306,19 +307,9 @@ export default function AuthScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
-            <Text style={styles.version}>Version 1.0.0</Text>
+            {mode === 'login' ? <Text style={styles.version}>Version 1.0.0</Text> : null}
           </View>
 
-          {mode === 'login' ? (
-            <View style={styles.bottomDecoration}>
-              <Image
-                source={require('../../../assets/login-footer.png')}
-                style={styles.bottomDecorationImage}
-                resizeMode="contain"
-                accessibilityLabel="Dekorasi gelombang merah dan hitam"
-              />
-            </View>
-          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -459,19 +450,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   footer: { alignItems: 'center', marginTop: 21, paddingHorizontal: 20 },
-  bottomDecoration: {
-    height: 130,
-    marginTop: 8,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  bottomDecorationImage: {
-    position: 'absolute',
-    left: 0,
-    bottom: 0,
-    width: '100%',
-    aspectRatio: 2,
-  },
+  registerFooter: { marginTop: 30 },
   registerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   registerPrompt: {
     color: COLORS.textSubtle,

@@ -35,7 +35,7 @@ export default function AdminDisputeAuditScreen({ navigation }) {
         <Card style={{ marginTop: 14 }}>
           <Badge label={`PELAPOR • ${dispute.buyerName} (${dispute.buyerHandle})`} variant="neutral" />
           <Text style={styles.quote}>
-            "Indikasi perbedaan kardus sudut sobek & jahitan lidah. Kardus terlihat remuk di sudut kanan."
+            &quot;Indikasi perbedaan kardus sudut sobek &amp; jahitan lidah. Kardus terlihat remuk di sudut kanan.&quot;
           </Text>
           <Text style={styles.meta}>Bukti Unggahan Pembeli: 3 Foto (Sudut Kardus, Lidah Sepatu, Receipt Slip)</Text>
         </Card>
@@ -43,7 +43,7 @@ export default function AdminDisputeAuditScreen({ navigation }) {
         <Card style={{ marginTop: 14 }}>
           <Badge label={`TERMOHON • ${dispute.sellerName} (Power Merchant 99.4%)`} variant="emerald" />
           <Text style={styles.quote}>
-            "Barang Brand New In Box, sudah lolos uji lab 27 titik DutaHub dan dilengkapi segel NFC utuh."
+            &quot;Barang Brand New In Box, sudah lolos uji lab 27 titik DutaHub dan dilengkapi segel NFC utuh.&quot;
           </Text>
           <Text style={styles.meta}>Spektrometri FTIR/NIR: 99.84% Identik Authentic Genuine</Text>
         </Card>

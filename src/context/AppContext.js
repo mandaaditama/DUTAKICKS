@@ -9,6 +9,11 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const AppContext = createContext(null);
 
+function getPreferredRole(authUser) {
+  const role = authUser?.user_metadata?.role;
+  return role === 'seller' || role === 'buyer' ? role : 'buyer';
+}
+
 export function AppProvider({ children }) {
   const [sneakers, setSneakers] = useState(SNEAKERS);
   const [selectedSize, setSelectedSize] = useState('EU 42');
@@ -32,7 +37,7 @@ export function AppProvider({ children }) {
 
   // Auth state (null = tampilkan layar Login)
   const [user, setUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
 
   // Seller Pro v2 state (15 layar Seller Pro)
   const [sellerPro, setSellerPro] = useState({
@@ -87,7 +92,6 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
-      setAuthLoading(false);
       return;
     }
 
@@ -101,6 +105,7 @@ export function AppProvider({ children }) {
           email: u.email,
           fullName: u.user_metadata?.full_name || 'Member DutaKicks',
           username: u.user_metadata?.username || `@${(u.email || 'user').split('@')[0]}`,
+          preferredRole: getPreferredRole(u),
           role: null,
           isDemo: false,
         });
@@ -112,14 +117,19 @@ export function AppProvider({ children }) {
       if (!mounted) return;
       if (session?.user) {
         const u = session.user;
-        setUser((prev) => ({
-          id: u.id,
-          email: u.email,
-          fullName: u.user_metadata?.full_name || 'Member DutaKicks',
-          username: u.user_metadata?.username || `@${(u.email || 'user').split('@')[0]}`,
-          role: prev?.id === u.id ? prev.role : null,
-          isDemo: false,
-        }));
+        setUser((prev) => {
+          const sameUser = prev?.id === u.id;
+          return {
+            ...(sameUser ? prev : {}),
+            id: u.id,
+            email: u.email,
+            fullName: u.user_metadata?.full_name || 'Member DutaKicks',
+            username: u.user_metadata?.username || `@${(u.email || 'user').split('@')[0]}`,
+            preferredRole: getPreferredRole(u),
+            role: sameUser ? prev.role : null,
+            isDemo: false,
+          };
+        });
       }
     });
 
@@ -198,17 +208,18 @@ export function AppProvider({ children }) {
       .select('role,full_name,username,bank_name,bank_account,bank_holder')
       .eq('auth_user_id', user.id)
       .maybeSingle()
-      .then(({ data }) =>
+      .then(({ data }) => {
+        const profileRole = data?.role || user.preferredRole || 'buyer';
         setUser((p) => p && {
           ...p,
-          role: data?.role || 'buyer',
+          role: profileRole,
           fullName: data?.full_name || p.fullName,
           username: data?.username || p.username,
           bankName: data?.bank_name || '',
           bankAccount: data?.bank_account || '',
           bankHolder: data?.bank_holder || '',
-        })
-      );
+        });
+      });
   }, [user]);
   async function submitBid({ listingId, sneaker, euSize, amount, validityDays, paymentMethod }) {
     if (!isSupabaseConfigured || !supabase || !listingId) {
@@ -474,6 +485,7 @@ export function AppProvider({ children }) {
       email: u.email,
       fullName: u.user_metadata?.full_name || 'Member DutaKicks',
       username: u.user_metadata?.username || `@${(u.email || 'user').split('@')[0]}`,
+      preferredRole: getPreferredRole(u),
       role: null,
       isDemo: false,
     });
@@ -507,6 +519,7 @@ export function AppProvider({ children }) {
           email: data.user.email,
           fullName: fullName.trim(),
           username: cleanHandle,
+          preferredRole: role,
           role: null,
           isDemo: false,
         });
@@ -522,6 +535,7 @@ export function AppProvider({ children }) {
         email: 'buyer@dutakicks.id',
         fullName: 'Duta Sneakerhead',
         username: '@sneakerhead_jkt',
+        preferredRole: 'buyer',
         role: 'buyer',
         isDemo: true,
       },
@@ -530,6 +544,7 @@ export function AppProvider({ children }) {
         email: 'seller@dutakicks.id',
         fullName: 'Reno Adiputra (Sultan Sneakers ID)',
         username: '@sneakervault_id',
+        preferredRole: 'seller',
         role: 'seller',
         isDemo: true,
       },
@@ -538,6 +553,7 @@ export function AppProvider({ children }) {
         email: 'dimas@dutahub.id',
         fullName: 'Dr. Dimas R. (#CUR-04)',
         username: '@dutahub_curator',
+        preferredRole: 'admin',
         role: 'admin',
         isDemo: true,
       },

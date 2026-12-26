@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Badge, Card, HeaderBar, PrimaryButton } from '../../components/UI';
 import { useApp } from '../../context/AppContext';
-import { COLORS, FONTS, RADIUS } from '../../theme/tokens';
+import { COLORS, FONTS } from '../../theme/tokens';
 
 const STEPS = [
   { label: '1. Paket Diserahkan Penjual', desc: 'Selesai • Drop-Off Point Senopati', done: true },
@@ -14,7 +14,7 @@ const STEPS = [
 ];
 
 export default function SellerShippingToHubScreen({ navigation }) {
-  const { activeOrder, sellerPro } = useApp();
+  const { sellerPro } = useApp();
 
   return (
     <View style={styles.container}>

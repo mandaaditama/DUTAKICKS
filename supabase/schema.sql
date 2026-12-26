@@ -9,7 +9,7 @@ create table if not exists public.profiles (
   id uuid primary key default uuid_generate_v4(),
   username text unique not null,
   full_name text not null,
-  role text not null default 'buyer' check (role in ('buyer', 'seller')),
+  role text not null default 'buyer' check (role in ('buyer', 'seller', 'admin')),
   is_verified boolean default false,
   tier text default 'MEMBER',
   rating numeric(3,2) default 5.00,
