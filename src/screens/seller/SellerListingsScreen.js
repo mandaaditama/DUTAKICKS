@@ -39,21 +39,22 @@ export default function SellerListingsScreen({ navigation }) {
       return;
     }
     setLoading(true);
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('auth_user_id', user.id)
-      .single();
+    const { data: profileId, error: profileError } = await supabase.rpc('current_dk_profile_id');
     if (profileError) {
       setLoading(false);
       Alert.alert('Gagal memuat profil penjual', profileError.message);
+      return;
+    }
+    if (!profileId) {
+      setLoading(false);
+      Alert.alert('Gagal memuat profil penjual', 'Profil penjual tidak ditemukan. Silakan masuk kembali.');
       return;
     }
 
     const { data: listingRows, error: listingError } = await supabase
       .from('dk_listings')
       .select('id,sneaker_id,eu_size,us_size,price,status,created_at,item_condition,box_condition,box_image_url,sneakers(name,image_url,sku)')
-      .eq('seller_id', profile.id)
+      .eq('seller_id', profileId)
       .neq('status', 'draft')
       .neq('status', 'withdrawn')
       .order('created_at', { ascending: false });

@@ -59,6 +59,7 @@ import SellerReceiptPdfViewerScreen from '../screens/seller/SellerReceiptPdfView
 // DutaHub Admin & Sengketa (8 layar baru)
 import AdminInboundQueueScreen from '../screens/admin/AdminInboundQueueScreen';
 import AdminOperationsDashboardScreen from '../screens/admin/AdminOperationsDashboardScreen';
+import AdminInspectionChecklistScreen from '../screens/admin/AdminInspectionChecklistScreen';
 import AdminCurationBenchScreen from '../screens/admin/AdminCurationBenchScreen';
 import AdminSpectrometerLogScreen from '../screens/admin/AdminSpectrometerLogScreen';
 import AdminCertificateReleaseScreen from '../screens/admin/AdminCertificateReleaseScreen';
@@ -143,6 +144,7 @@ function AdminNavigator() {
   return (
     <AdminStack.Navigator screenOptions={{ headerShown: false }}>
       <AdminStack.Screen name="AdminAntreanInbound" component={AdminOperationsDashboardScreen} />
+      <AdminStack.Screen name="AdminChecklist27Titik" component={AdminInspectionChecklistScreen} />
       <AdminStack.Screen name="AdminLabLegacy" component={AdminInboundQueueScreen} />
       <AdminStack.Screen name="AdminMejaKurasi" component={AdminCurationBenchScreen} />
       <AdminStack.Screen name="AdminLogSpektrometer" component={AdminSpectrometerLogScreen} />

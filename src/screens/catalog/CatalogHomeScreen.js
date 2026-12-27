@@ -11,9 +11,8 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Card } from '../../components/UI';
+import { Card, HeaderBar } from '../../components/UI';
 import { supabase } from '../../lib/supabase';
 import { COLORS, FONTS, RADIUS, formatRp } from '../../theme/tokens';
 
@@ -172,7 +171,8 @@ export default function CatalogHomeScreen({ navigation }) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
+      <HeaderBar title="DutaKicks" showBrandMark={false} />
       <View style={styles.controls}>
         <Text style={styles.pageTitle}>Katalog Sepatu</Text>
         <Text style={styles.subtitle}>Temukan sepatu dari listing penjual.</Text>
@@ -307,7 +307,7 @@ export default function CatalogHomeScreen({ navigation }) {
           </TouchableOpacity>
         )}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 

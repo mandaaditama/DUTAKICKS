@@ -147,17 +147,14 @@ function SellerSellFormContent({ navigation, initialDraft }) {
     setArchiveLoading(true);
     setArchiveError('');
     try {
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('auth_user_id', userId)
-        .single();
+      const { data: profileId, error: profileError } = await supabase.rpc('current_dk_profile_id');
       if (profileError) throw profileError;
+      if (!profileId) throw new Error('Profil penjual tidak ditemukan. Silakan masuk kembali.');
 
       const { data, error } = await supabase
         .from('dk_listings')
         .select('id,sneaker_id,eu_size,us_size,price,status,created_at,item_condition,box_condition,box_image_url,sneakers(name,image_url,sku)')
-        .eq('seller_id', profile.id)
+        .eq('seller_id', profileId)
         .eq('status', 'draft')
         .order('created_at', { ascending: false });
       if (error) throw error;

@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Badge, Card, HeaderBar, OutlineButton, PriceText, PrimaryButton } from '../../components/UI';
+import { Badge, Card, HeaderBar, PriceText, PrimaryButton } from '../../components/UI';
 import { useApp } from '../../context/AppContext';
 import { supabase } from '../../lib/supabase';
 import { COLORS, FONTS, RADIUS, formatRp } from '../../theme/tokens';
@@ -154,7 +154,6 @@ export default function PesananScreen({ navigation, route }) {
   function actionLabel(status) {
     if (user.role === 'seller' && status === 'bid_accepted') return 'Kirim ke admin';
     if (user.role === 'admin' && status === 'shipping_to_hub') return 'Barang diterima, mulai cek';
-    if (user.role === 'admin' && status === 'verifying_27_points') return 'Lolos, kirim ke pembeli';
     if (user.role === 'buyer' && status === 'verified_in_transit') return 'Pesanan diterima';
     return null;
   }
@@ -267,10 +266,10 @@ export default function PesananScreen({ navigation, route }) {
         </View>
         {action ? (
           <View style={styles.adminAction}>
-            <PrimaryButton title={action} onPress={() => run('lanjut', order.id)} />
-            {user.role === 'admin' && order.status === 'verifying_27_points' ? (
-              <OutlineButton title="Tidak lolos" onPress={() => run('tolak', order.id)} />
-            ) : null}
+            <PrimaryButton
+              title={action}
+              onPress={() => run('lanjut', order.id)}
+            />
           </View>
         ) : null}
       </Card>

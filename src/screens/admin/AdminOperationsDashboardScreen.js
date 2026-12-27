@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -36,12 +36,14 @@ function groupForStatus(status) {
   return 'in_progress';
 }
 
-export default function AdminOperationsDashboardScreen() {
+export default function AdminOperationsDashboardScreen({ navigation }) {
   const [orders, setOrders] = useState([]);
   const [filter, setFilter] = useState('needs_review');
   const [loading, setLoading] = useState(true);
   const [busyOrderId, setBusyOrderId] = useState(null);
   const [loadError, setLoadError] = useState('');
+  const [confirmOrder, setConfirmOrder] = useState(null);
+  const [actionNotice, setActionNotice] = useState(null);
 
   const loadOrders = useCallback(async () => {
     if (!supabase) {
@@ -114,41 +116,18 @@ export default function AdminOperationsDashboardScreen() {
     return orders.filter((order) => groupForStatus(order.status) === filter);
   }, [filter, orders]);
 
-  async function transitionOrder(order, action) {
+  async function transitionOrder(order) {
     setBusyOrderId(order.id);
-    const rpcName = action === 'reject' ? 'tolak' : 'lanjut';
-    const { error } = await supabase.rpc(rpcName, { p_order: order.id });
+    setActionNotice(null);
+    const { error } = await supabase.rpc('lanjut', { p_order: order.id });
     if (error) {
-      Alert.alert('Aksi admin gagal', error.message);
+      setActionNotice({ type: 'error', text: `Pemeriksaan belum dimulai: ${error.message}` });
       setBusyOrderId(null);
       return;
     }
     await loadOrders();
     setBusyOrderId(null);
-    Alert.alert(
-      action === 'reject' ? 'Pesanan ditolak' : 'Status pesanan diperbarui',
-      action === 'reject'
-        ? 'Pesanan dibatalkan, listing dikembalikan tersedia, dan status dana diubah menjadi refunded.'
-        : 'Perubahan status sudah tersimpan.'
-    );
-  }
-
-  function confirmTransition(order, action) {
-    const isReject = action === 'reject';
-    Alert.alert(
-      isReject ? 'Tolak hasil pemeriksaan?' : 'Konfirmasi hasil pemeriksaan',
-      isReject
-        ? `Tolak ${order.order_code}? Pesanan dibatalkan dan dana ditandai untuk dikembalikan.`
-        : `Tandai ${order.order_code} lolos pemeriksaan 27 titik?`,
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: isReject ? 'Tolak pesanan' : 'Loloskan',
-          style: isReject ? 'destructive' : 'default',
-          onPress: () => transitionOrder(order, action),
-        },
-      ]
-    );
+    setActionNotice({ type: 'success', text: `Pesanan ${order.order_code} berubah menjadi “Menunggu pemeriksaan admin”. Checklist 27 titik sekarang tersedia.` });
   }
 
   function renderOrder(order) {
@@ -190,7 +169,7 @@ export default function AdminOperationsDashboardScreen() {
           <TouchableOpacity
             disabled={isBusy}
             style={[styles.actionButton, styles.primaryAction, isBusy && styles.disabledAction]}
-            onPress={() => confirmTransition(order, 'start_review')}
+            onPress={() => setConfirmOrder(order)}
             accessibilityRole="button"
           >
             {isBusy ? <ActivityIndicator color={COLORS.white} /> : <MaterialIcons name="fact-check" size={18} color={COLORS.white} />}
@@ -199,26 +178,14 @@ export default function AdminOperationsDashboardScreen() {
         ) : null}
 
         {order.status === 'verifying_27_points' ? (
-          <View style={styles.decisionRow}>
-            <TouchableOpacity
-              disabled={isBusy}
-              style={[styles.actionButton, styles.rejectAction, isBusy && styles.disabledAction]}
-              onPress={() => confirmTransition(order, 'reject')}
-              accessibilityRole="button"
-            >
-              <MaterialIcons name="close" size={18} color={COLORS.crimson} />
-              <Text style={styles.rejectActionText}>Tidak lolos</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              disabled={isBusy}
-              style={[styles.actionButton, styles.passAction, isBusy && styles.disabledAction]}
-              onPress={() => confirmTransition(order, 'pass')}
-              accessibilityRole="button"
-            >
-              <MaterialIcons name="verified" size={18} color={COLORS.white} />
-              <Text style={styles.primaryActionText}>Lolos 27 titik</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={[styles.actionButton, styles.primaryAction]}
+            onPress={() => navigation.navigate('AdminChecklist27Titik', { orderId: order.id })}
+            accessibilityRole="button"
+          >
+            <MaterialIcons name="fact-check" size={18} color={COLORS.white} />
+            <Text style={styles.primaryActionText}>Buka checklist 27 titik</Text>
+          </TouchableOpacity>
         ) : null}
       </Card>
     );
@@ -227,8 +194,9 @@ export default function AdminOperationsDashboardScreen() {
   return (
     <View style={styles.container}>
       <HeaderBar
-        title="DutaHub Admin"
-        subtitle="Operasional pesanan dan autentikasi barang"
+        title="DutaKicks"
+        subtitle="Panel Admin · DutaHub"
+        showBrandMark={false}
         rightIcon="refresh"
         onRightPress={() => {
           setLoading(true);
@@ -278,6 +246,17 @@ export default function AdminOperationsDashboardScreen() {
           })}
         </ScrollView>
 
+        {actionNotice ? (
+          <View style={[styles.actionNotice, actionNotice.type === 'error' && styles.actionNoticeError]}>
+            <MaterialIcons
+              name={actionNotice.type === 'error' ? 'error-outline' : 'check-circle'}
+              size={17}
+              color={actionNotice.type === 'error' ? COLORS.crimsonDark : COLORS.emeraldDark}
+            />
+            <Text style={[styles.actionNoticeText, actionNotice.type === 'error' && styles.actionNoticeErrorText]}>{actionNotice.text}</Text>
+          </View>
+        ) : null}
+
         {loading ? (
           <View style={styles.stateBox}><ActivityIndicator size="large" color={COLORS.crimson} /><Text style={styles.stateText}>Memuat pesanan...</Text></View>
         ) : loadError ? (
@@ -301,6 +280,43 @@ export default function AdminOperationsDashboardScreen() {
 
         <Text style={styles.footerNote}>Keputusan admin tercatat melalui fungsi database dengan validasi role admin.</Text>
       </ScrollView>
+
+      <Modal
+        visible={Boolean(confirmOrder)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmOrder(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.confirmCard}>
+            <View style={styles.confirmIcon}>
+              <MaterialIcons name="inventory-2" size={23} color={COLORS.obsidian} />
+            </View>
+            <Text style={styles.confirmTitle}>Paket sudah tiba di hub?</Text>
+            <Text style={styles.confirmCopy}>
+              Konfirmasi hanya jika paket {confirmOrder?.order_code} sudah diterima secara fisik. Setelah dikonfirmasi, status pemeriksaan admin dimulai.
+            </Text>
+            <View style={styles.confirmActions}>
+              <TouchableOpacity style={styles.cancelButton} onPress={() => setConfirmOrder(null)} accessibilityRole="button">
+                <Text style={styles.cancelButtonText}>Belum</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmButton}
+                disabled={!confirmOrder || busyOrderId === confirmOrder?.id}
+                onPress={() => {
+                  const order = confirmOrder;
+                  setConfirmOrder(null);
+                  if (order) transitionOrder(order);
+                }}
+                accessibilityRole="button"
+              >
+                {busyOrderId === confirmOrder?.id ? <ActivityIndicator color={COLORS.white} /> : null}
+                <Text style={styles.confirmButtonText}>Ya, paket diterima</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -337,6 +353,10 @@ const styles = StyleSheet.create({
   filterChipActive: { backgroundColor: COLORS.obsidian, borderColor: COLORS.obsidian },
   filterText: { color: COLORS.textDark, fontFamily: FONTS.bodySemiBold, fontSize: 11 },
   filterTextActive: { color: COLORS.white },
+  actionNotice: { flexDirection: 'row', gap: 8, alignItems: 'center', padding: 11, borderRadius: RADIUS.md, backgroundColor: COLORS.emeraldSoft, marginBottom: 4 },
+  actionNoticeError: { backgroundColor: COLORS.crimsonSoft },
+  actionNoticeText: { flex: 1, color: COLORS.emeraldDark, fontFamily: FONTS.bodySemiBold, fontSize: 11, lineHeight: 16 },
+  actionNoticeErrorText: { color: COLORS.crimsonDark },
   orderCard: { marginTop: 10 },
   orderTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   orderCode: { color: COLORS.textDark, fontFamily: FONTS.displayExtraBold, fontSize: 13 },
@@ -350,12 +370,18 @@ const styles = StyleSheet.create({
   personLabel: { color: COLORS.textSubtle, fontFamily: FONTS.bodySemiBold },
   actionButton: { minHeight: 43, paddingHorizontal: 12, borderRadius: RADIUS.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   primaryAction: { backgroundColor: COLORS.obsidian, marginTop: 12 },
-  passAction: { backgroundColor: COLORS.emerald, flex: 1 },
-  rejectAction: { backgroundColor: COLORS.crimsonSoft, flex: 1 },
-  decisionRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   primaryActionText: { color: COLORS.white, fontFamily: FONTS.displayBold, fontSize: 12 },
-  rejectActionText: { color: COLORS.crimsonDark, fontFamily: FONTS.displayBold, fontSize: 12 },
   disabledAction: { opacity: 0.5 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(17,17,17,0.5)', alignItems: 'center', justifyContent: 'center', padding: 22 },
+  confirmCard: { width: '100%', maxWidth: 420, backgroundColor: COLORS.white, borderRadius: RADIUS.xl, padding: 20 },
+  confirmIcon: { width: 48, height: 48, borderRadius: RADIUS.full, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.amberSoft, alignSelf: 'center' },
+  confirmTitle: { color: COLORS.textDark, fontFamily: FONTS.displayBold, fontSize: 17, textAlign: 'center', marginTop: 14 },
+  confirmCopy: { color: COLORS.textSubtle, fontFamily: FONTS.bodyRegular, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 8 },
+  confirmActions: { flexDirection: 'row', gap: 9, marginTop: 18 },
+  cancelButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.borderDefault, borderRadius: RADIUS.md },
+  cancelButtonText: { color: COLORS.textDark, fontFamily: FONTS.displaySemiBold, fontSize: 12 },
+  confirmButton: { flex: 1.35, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.obsidian, borderRadius: RADIUS.md, flexDirection: 'row', gap: 6, paddingHorizontal: 8 },
+  confirmButtonText: { color: COLORS.white, fontFamily: FONTS.displayBold, fontSize: 11 },
   stateBox: { alignItems: 'center', paddingVertical: 34 },
   stateText: { color: COLORS.textSubtle, fontFamily: FONTS.bodyMedium, fontSize: 12, marginTop: 10 },
   emptyCard: { alignItems: 'center', marginTop: 12, paddingVertical: 24 },
