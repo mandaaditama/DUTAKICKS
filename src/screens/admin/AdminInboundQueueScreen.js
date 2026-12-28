@@ -7,8 +7,7 @@ import { COLORS, FONTS, RADIUS, formatRp } from '../../theme/tokens';
 
 const LAB_MODULES = [
   { label: 'Antrean Masuk', icon: 'inventory-2', route: 'AdminAntreanInbound', active: true },
-  { label: 'Meja Kurasi 27-Titik', icon: 'biotech', route: 'AdminMejaKurasi' },
-  { label: 'Log Spektrometer', icon: 'query-stats', route: 'AdminLogSpektrometer' },
+  { label: 'Pemeriksaan fisik 27 titik', icon: 'fact-check', route: 'AdminMejaKurasi' },
   { label: 'Terbitkan Sertifikat', icon: 'workspace-premium', route: 'AdminPenerbitanSertifikat' },
   { label: 'Audit Sengketa', icon: 'gavel', route: 'AdminAuditSengketa' },
 ];
@@ -19,8 +18,8 @@ export default function AdminInboundQueueScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <HeaderBar
-        title="DUTAKICKS AUTH LAB"
-        subtitle="Hub JKT-01 Active • Master Curator: Dr. Dimas R. (#CUR-04)"
+        title="DUTAKICKS ADMIN"
+        subtitle="Antrean pemeriksaan fisik barang"
         rightIcon="gavel"
         onRightPress={() => navigation.navigate('AdminAuditSengketa')}
       />
@@ -71,7 +70,7 @@ export default function AdminInboundQueueScreen({ navigation }) {
             <Card style={styles.kpiCard}>
               <Text style={styles.kpiLabel}>AKURASI DETEKSI</Text>
               <Text style={styles.kpiVal}>99.98%</Text>
-              <Text style={styles.kpiPos}>ISO Lab Cert v4.8</Text>
+              <Text style={styles.kpiPos}>Catatan pemeriksaan admin</Text>
             </Card>
           </View>
 
@@ -110,14 +109,14 @@ export default function AdminInboundQueueScreen({ navigation }) {
             />
           </Card>
 
-          {/* Sensor UV 365nm & Spektro */}
+          {/* Pemeriksaan pendukung */}
           <Card style={{ marginTop: 14 }}>
             <View style={styles.rowBetween}>
-              <Text style={styles.cardTitle}>Sensor UV 365nm & Spektro</Text>
-              <Badge label="CALIBRATED" variant="emerald" />
+              <Text style={styles.cardTitle}>Pemeriksaan UV pendukung</Text>
+              <Badge label="INDIKATOR TAMBAHAN" variant="neutral" />
             </View>
             <Text style={styles.metaText}>
-              Panjang Gelombang UV Optik: 365.2 nm (Optimal) • Toleransi Deviasi: ±0.05%
+              Jika digunakan, hasil UV dicatat sebagai indikator pendukung bersama pemeriksaan fisik lainnya.
             </Text>
           </Card>
 

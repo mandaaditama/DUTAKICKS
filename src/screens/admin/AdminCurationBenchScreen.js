@@ -11,7 +11,7 @@ export default function AdminCurationBenchScreen({ navigation }) {
     <View style={styles.container}>
       <HeaderBar
         dark
-        title="Meja Kurasi Uji Fisik 27-Titik"
+        title="Pemeriksaan Fisik 27 Titik"
         subtitle={`Inspection Bench #04 • ${activeOrder.orderCode}`}
         onBack={() => navigation.goBack()}
       />
@@ -29,24 +29,24 @@ export default function AdminCurationBenchScreen({ navigation }) {
         </Card>
 
         <Card style={{ marginTop: 14 }}>
-          <Badge label="MIKROSKOP OPTIK 200X • VALID" variant="emerald" />
-          <Text style={[styles.title, { marginTop: 8 }]}>Pola Cracked: ALAMI (Bukan Cetak Sablon)</Text>
+          <Badge label="PEMERIKSAAN BAHAN & TEKSTUR" variant="neutral" />
+          <Text style={[styles.title, { marginTop: 8 }]}>Cocokkan bahan dengan referensi model</Text>
           <Text style={styles.meta}>
-            Lensa Tele-Kromatis (FOV 2.4mm | MAG 200X): Pemeriksaan pori menunjukkan keretakan mekanik acak khas batch OEM 2022. Tidak terdeteksi pola stempel sintetis polyurethane.
+            Admin mencatat hasil pengamatan bahan, tekstur, jahitan, dan detail konstruksi pada checklist pesanan.
           </Text>
         </Card>
 
         <Card style={{ marginTop: 14 }}>
-          <Badge label="RADIASI UV BLACKLIGHT 365NM" variant="obsidian" icon="flare" />
-          <Text style={[styles.title, { marginTop: 8 }]}>Spektrum UVA Terisolasi (λ: 365nm)</Text>
-          <Text style={styles.meta}>INT: 4.8 mW/cm² • Nihil optical brightener pada midsole & jahitan strobel.</Text>
+          <Badge label="PEMERIKSAAN UV PENDUKUNG" variant="obsidian" icon="flare" />
+          <Text style={[styles.title, { marginTop: 8 }]}>Nilai bersama kecocokan detail lain</Text>
+          <Text style={styles.meta}>Temuan UV dicatat sebagai indikator pendukung dan tidak menjadi satu-satunya dasar keputusan.</Text>
         </Card>
 
         <PrimaryButton
-          title="Lihat Log Spektrometer Lab →"
-          icon="query-stats"
+          title="Kembali ke pemeriksaan 27 titik"
+          icon="fact-check"
           style={{ marginTop: 18 }}
-          onPress={() => navigation.navigate('AdminLogSpektrometer')}
+          onPress={() => navigation.goBack()}
         />
       </ScrollView>
     </View>

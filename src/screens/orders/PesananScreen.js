@@ -23,9 +23,29 @@ const ORDER_FILTERS = [
   { label: 'Diproses', value: 'processing' },
   { label: 'Dikirim', value: 'shipped' },
   { label: 'Selesai', value: 'completed' },
+  { label: 'Dibatalkan', value: 'cancelled' },
+];
+
+const BUYER_ORDER_STAGES = [
+  { label: 'Pesanan', icon: 'receipt-long' },
+  { label: 'Autentikasi', icon: 'verified-user' },
+  { label: 'Pengiriman', icon: 'local-shipping' },
+  { label: 'Selesai', icon: 'check-circle' },
 ];
 
 function getOrderStatus(status) {
+  if (status === 'bid_accepted') {
+    return { label: 'Diproses', icon: 'inventory', backgroundColor: '#FFE5EF', color: COLORS.crimsonDark };
+  }
+  if (status === 'shipping_to_hub') {
+    return { label: 'Menuju Hub', icon: 'local-shipping', backgroundColor: '#FFF2CC', color: '#9A5B00' };
+  }
+  if (status === 'verifying_27_points') {
+    return { label: 'Pemeriksaan', icon: 'verified-user', backgroundColor: '#EDE9FE', color: '#6D28D9' };
+  }
+  if (status === 'verified_ready_to_ship') {
+    return { label: 'Siap dikirim', icon: 'inventory-2', backgroundColor: COLORS.emeraldSoft, color: COLORS.emeraldDark };
+  }
   if (status === 'verified_in_transit') {
     return { label: 'Dalam Pengiriman', icon: 'local-shipping', backgroundColor: '#E4F0FF', color: '#1460B8' };
   }
@@ -41,10 +61,19 @@ function getOrderStatus(status) {
 function matchesFilter(order, filter) {
   if (filter === 'all') return true;
   if (filter === 'processing') {
-    return ['bid_accepted', 'shipping_to_hub', 'verifying_27_points'].includes(order.status);
+    return ['bid_accepted', 'shipping_to_hub', 'verifying_27_points', 'verified_ready_to_ship'].includes(order.status);
   }
   if (filter === 'shipped') return order.status === 'verified_in_transit';
+  if (filter === 'cancelled') return order.status === 'cancelled';
   return order.status === 'completed';
+}
+
+function getBuyerOrderStage(status) {
+  if (status === 'bid_accepted') return 0;
+  if (status === 'shipping_to_hub' || status === 'verifying_27_points') return 1;
+  if (status === 'verified_ready_to_ship' || status === 'verified_in_transit') return 2;
+  if (status === 'completed') return 3;
+  return -1;
 }
 
 export default function PesananScreen({ navigation, route }) {
@@ -73,50 +102,52 @@ export default function PesananScreen({ navigation, route }) {
     }
 
     setLoading(true);
-    let query = supabase
-      .from('orders')
-      .select('*, sneakers(name,image_url), dk_listings(item_condition)')
-      .order('created_at', { ascending: false });
-    let profileId;
-    if (user.role === 'buyer' || user.role === 'seller') {
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('auth_user_id', user.id)
-        .single();
-      if (profileError) {
-        setLoading(false);
-        Alert.alert('Gagal memuat profil', profileError.message);
-        return;
-      }
-      profileId = profile.id;
-      query = query.eq(user.role === 'seller' ? 'seller_id' : 'buyer_id', profile.id);
-    }
-
-    const { data, error } = await query;
-    if (error) {
-      setLoading(false);
-      Alert.alert('Gagal memuat', error.message);
-      return;
-    }
-
-    let bidRows = [];
-    if (user.role === 'buyer') {
-      const { data: buyerBids, error: bidError } = await supabase
-        .from('bids')
-        .select('id,bid_code,amount,eu_size,status,created_at,sneakers(name,image_url)')
-        .eq('buyer_id', profileId)
+    try {
+      let query = supabase
+        .from('orders')
+        .select('*, sneakers(name,image_url), dk_listings(item_condition)')
         .order('created_at', { ascending: false });
-      if (bidError) {
-        setLoading(false);
-        Alert.alert('Gagal memuat tawaran', bidError.message);
+      let profileId;
+      if (user.role === 'buyer' || user.role === 'seller') {
+        const { data: profile, error: profileError } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('auth_user_id', user.id)
+          .single();
+        if (profileError) {
+          Alert.alert('Gagal memuat profil', profileError.message);
+          return;
+        }
+        profileId = profile.id;
+        query = query.eq(user.role === 'seller' ? 'seller_id' : 'buyer_id', profile.id);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        Alert.alert('Gagal memuat', error.message);
         return;
       }
-      bidRows = buyerBids || [];
+
+      let bidRows = [];
+      if (user.role === 'buyer') {
+        const { data: buyerBids, error: bidError } = await supabase
+          .from('bids')
+          .select('id,bid_code,amount,eu_size,status,created_at,sneakers(name,image_url)')
+          .eq('buyer_id', profileId)
+          .order('created_at', { ascending: false });
+        if (bidError) {
+          Alert.alert('Gagal memuat tawaran', bidError.message);
+          return;
+        }
+        bidRows = buyerBids || [];
+      }
+      setBids(bidRows);
+      setOrders(data || []);
+    } catch (loadError) {
+      Alert.alert('Gagal memuat', loadError?.message || 'Koneksi terputus saat memuat pesanan.');
+    } finally {
+      setLoading(false);
     }
-    setBids(bidRows);
-    setOrders(data || []);
-    setLoading(false);
   }, [user]);
   useFocusEffect(useCallback(() => {
     if (bidNotice?.bidCode) {
@@ -146,9 +177,13 @@ export default function PesananScreen({ navigation, route }) {
 
   async function run(fn, id) {
     if (!supabase) return Alert.alert('Gagal', 'Supabase belum dikonfigurasi.');
-    const { error } = await supabase.rpc(fn, { p_order: id });
-    if (error) return Alert.alert('Gagal', error.message);
-    await load();
+    try {
+      const { error } = await supabase.rpc(fn, { p_order: id });
+      if (error) return Alert.alert('Gagal', error.message);
+      await load();
+    } catch (actionError) {
+      Alert.alert('Gagal', actionError?.message || 'Konfirmasi pesanan gagal. Silakan coba lagi.');
+    }
   }
 
   function actionLabel(status) {
@@ -176,11 +211,71 @@ export default function PesananScreen({ navigation, route }) {
         bid_accepted: 'PelacakanPenawaranDiterima',
         shipping_to_hub: 'PelacakanVerifikasi27Titik',
         verifying_27_points: 'PelacakanVerifikasi27Titik',
+        verified_ready_to_ship: 'PelacakanVerifikasiLolos',
         verified_in_transit: 'PelacakanVerifikasiLolos',
-        completed: 'TransaksiSelesaiRating',
+        completed: 'PelacakanVerifikasiLolos',
+        cancelled: 'PelacakanPenawaranDiterima',
       };
-      if (routes[order.status]) navigation.navigate(routes[order.status]);
+      if (routes[order.status]) navigation.navigate(routes[order.status], { orderId: order.id });
     }
+  }
+
+  function renderBuyerOrderProgress(order) {
+    if (order.status === 'cancelled') {
+      return (
+        <View style={styles.cancelledNotice}>
+          <MaterialIcons name="cancel" size={17} color={COLORS.crimsonDark} />
+          <View style={styles.cancelledCopy}>
+            <Text style={styles.cancelledTitle}>Pesanan dibatalkan</Text>
+            <Text style={styles.cancelledText}>
+              {order.escrow_status === 'refunded'
+                ? 'Pengembalian dana tercatat pada status transaksi.'
+                : 'Hubungi bantuan jika Anda memerlukan informasi lebih lanjut.'}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
+    const activeStage = getBuyerOrderStage(order.status);
+    if (activeStage < 0) return null;
+
+    return (
+      <View style={styles.buyerProgress} accessibilityLabel={`Tahap pesanan ${activeStage + 1} dari ${BUYER_ORDER_STAGES.length}`}>
+        {BUYER_ORDER_STAGES.map((stage, index) => (
+          <React.Fragment key={stage.label}>
+            <View style={styles.buyerProgressStage}>
+              <View
+                style={[
+                  styles.buyerProgressNode,
+                  index < activeStage && styles.buyerProgressNodeDone,
+                  index === activeStage && styles.buyerProgressNodeActive,
+                ]}
+              >
+                <MaterialIcons
+                  name={index < activeStage ? 'check' : stage.icon}
+                  size={13}
+                  color={index < activeStage || index === activeStage ? COLORS.white : COLORS.textSubtle}
+                />
+              </View>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.buyerProgressLabel,
+                  index < activeStage && styles.buyerProgressLabelDone,
+                  index === activeStage && styles.buyerProgressLabelActive,
+                ]}
+              >
+                {stage.label}
+              </Text>
+            </View>
+            {index < BUYER_ORDER_STAGES.length - 1 ? (
+              <View style={[styles.buyerProgressConnector, index < activeStage && styles.buyerProgressConnectorDone]} />
+            ) : null}
+          </React.Fragment>
+        ))}
+      </View>
+    );
   }
 
   function renderOrderCard(order) {
@@ -197,14 +292,16 @@ export default function PesananScreen({ navigation, route }) {
     const detailText = order.status === 'completed'
       ? `Selesai pada ${updatedDate}`
       : order.status === 'verified_in_transit'
-        ? `Nomor Resi: ${order.tracking_number || 'Belum tersedia'}`
+        ? `Lolos pemeriksaan 27 titik. Nomor resi: ${order.tracking_number || 'Belum tersedia'}`
+        : order.status === 'verified_ready_to_ship'
+          ? 'Lolos pemeriksaan 27 titik. Menunggu kurir dan nomor resi dicatat.'
         : order.status === 'cancelled'
-          ? 'Pesanan dibatalkan.'
+          ? 'Pesanan tidak dapat dilanjutkan.'
           : order.status === 'verifying_27_points'
-            ? 'Sepatu sedang diperiksa oleh tim autentikasi.'
+            ? 'Admin sedang memeriksa keaslian dan kondisi barang melalui checklist 27 titik.'
             : order.status === 'shipping_to_hub'
-              ? 'Pesanan sedang dikirim ke pusat autentikasi.'
-              : 'Pesanan akan diproses setelah pembayaran terverifikasi.';
+              ? 'Paket sedang dikirim menuju pusat autentikasi.'
+              : 'Pesanan dikonfirmasi. Penjual sedang menyiapkan paket untuk dikirim ke pusat autentikasi.';
 
     return (
       <Card key={order.id} style={styles.orderCard}>
@@ -238,6 +335,7 @@ export default function PesananScreen({ navigation, route }) {
           </View>
           <MaterialIcons name="chevron-right" size={25} color={COLORS.textSubtle} />
         </TouchableOpacity>
+        {user.role === 'buyer' ? renderBuyerOrderProgress(order) : null}
         <View style={styles.separator} />
         <View style={styles.orderFooter}>
           <View style={styles.footerMessage}>
@@ -257,7 +355,7 @@ export default function PesananScreen({ navigation, route }) {
           {user.role === 'buyer' && order.status === 'completed' ? (
             <TouchableOpacity
               style={styles.outlineAction}
-              onPress={() => navigation.navigate('TransaksiSelesaiRating')}
+                onPress={() => navigation.navigate('TransaksiSelesaiRating', { orderId: order.id })}
             >
               <Text style={styles.outlineActionText}>Beri Penilaian</Text>
               <MaterialIcons name="chevron-right" size={18} color={COLORS.textDark} />
@@ -601,6 +699,29 @@ const styles = StyleSheet.create({
   productName: { fontFamily: FONTS.displayBold, fontSize: 15, color: COLORS.textDark },
   productMeta: { fontFamily: FONTS.bodyRegular, fontSize: 12, color: COLORS.textSubtle, marginTop: 3 },
   orderPrice: { fontSize: 15, marginTop: 3 },
+  buyerProgress: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 8, paddingBottom: 10 },
+  buyerProgressStage: { width: 58, alignItems: 'center', gap: 5 },
+  buyerProgressNode: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.borderDefault,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.white,
+  },
+  buyerProgressNodeDone: { borderColor: COLORS.emerald, backgroundColor: COLORS.emerald },
+  buyerProgressNodeActive: { borderColor: COLORS.crimson, backgroundColor: COLORS.crimson },
+  buyerProgressLabel: { color: COLORS.textSubtle, fontFamily: FONTS.bodyMedium, fontSize: 9, textAlign: 'center' },
+  buyerProgressLabelDone: { color: COLORS.emeraldDark },
+  buyerProgressLabelActive: { color: COLORS.crimsonDark, fontFamily: FONTS.bodyBold },
+  buyerProgressConnector: { height: 2, flex: 1, minWidth: 6, marginTop: 11, backgroundColor: COLORS.borderDefault },
+  buyerProgressConnectorDone: { backgroundColor: COLORS.emerald },
+  cancelledNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, marginTop: 4, marginBottom: 8, borderRadius: RADIUS.md, backgroundColor: COLORS.crimsonSoft },
+  cancelledCopy: { flex: 1, gap: 2 },
+  cancelledTitle: { color: COLORS.crimsonDark, fontFamily: FONTS.bodyBold, fontSize: 11 },
+  cancelledText: { color: COLORS.textSubtle, fontFamily: FONTS.bodyRegular, fontSize: 10, lineHeight: 14 },
   separator: { height: 1, backgroundColor: COLORS.borderLight, marginVertical: 2 },
   orderFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 8 },
   footerMessage: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },

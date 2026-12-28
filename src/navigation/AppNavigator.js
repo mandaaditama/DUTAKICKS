@@ -7,7 +7,11 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, FONTS } from '../theme/tokens';
 import { useApp } from '../context/AppContext';
 import AuthScreen from '../screens/auth/AuthScreen';
-import ProfileScreen from '../screens/auth/ProfileScreen';
+import ProfileHomeScreen from '../screens/auth/ProfileHomeScreen';
+import ProfileEditScreen from '../screens/auth/ProfileEditScreen';
+import ProfilePayoutScreen from '../screens/auth/ProfilePayoutScreen';
+import ProfileDetailScreen from '../screens/auth/ProfileDetailScreen';
+import { ProfileAddressesScreen, ProfileNotificationsScreen, ProfileWishlistScreen } from '../screens/auth/ProfileDataScreens';
 
 // Catalog & Bidding
 import CatalogHomeScreen from '../screens/catalog/CatalogHomeScreen';
@@ -23,21 +27,14 @@ import OrderVerifiedShippingScreen from '../screens/orders/OrderVerifiedShipping
 import OrderConfirmEscrowScreen from '../screens/orders/OrderConfirmEscrowScreen';
 import OrderCompletedRatingScreen from '../screens/orders/OrderCompletedRatingScreen';
 
-// Certificates & PDF Viewer
+// Certificate preview and PDF export
 import CertificateDigitalScreen from '../screens/certificates/CertificateDigitalScreen';
-import CertificatePdfExportScreen from '../screens/certificates/CertificatePdfExportScreen';
-import CertificateDownloadNotifScreen from '../screens/certificates/CertificateDownloadNotifScreen';
-import CertificatePdfPage1Screen from '../screens/certificates/CertificatePdfPage1Screen';
-import CertificatePdfPage2Screen from '../screens/certificates/CertificatePdfPage2Screen';
 
 // Seller Wallet & DutaVault Statements
 import SellerWalletHomeScreen from '../screens/wallet/SellerWalletHomeScreen';
 import WalletMutationsScreen from '../screens/wallet/WalletMutationsScreen';
 import WithdrawBcaScreen from '../screens/wallet/WithdrawBcaScreen';
 import WithdrawSuccessReceiptScreen from '../screens/wallet/WithdrawSuccessReceiptScreen';
-import ExportStatementScreen from '../screens/wallet/ExportStatementScreen';
-import StatementDownloadNotifScreen from '../screens/wallet/StatementDownloadNotifScreen';
-import StatementPdfViewerScreen from '../screens/wallet/StatementPdfViewerScreen';
 
 // Seller Pro (15 layar baru)
 import SellerHomeScreen from '../screens/seller/SellerHomeScreen';
@@ -74,6 +71,24 @@ const OrdersStack = createNativeStackNavigator();
 const WalletStack = createNativeStackNavigator();
 const SellerProStack = createNativeStackNavigator();
 const AdminStack = createNativeStackNavigator();
+const ProfileStack = createNativeStackNavigator();
+
+function ProfileNavigator() {
+  return (
+    <ProfileStack.Navigator screenOptions={{ headerShown: false }}>
+      <ProfileStack.Screen name="ProfileHome" component={ProfileHomeScreen} />
+      <ProfileStack.Screen name="ProfileEdit" component={ProfileEditScreen} />
+      <ProfileStack.Screen name="ProfilePayout" component={ProfilePayoutScreen} />
+      <ProfileStack.Screen name="ProfileSettings" component={ProfileDetailScreen} />
+      <ProfileStack.Screen name="ProfileWishlist" component={ProfileWishlistScreen} />
+      <ProfileStack.Screen name="ProfileAddresses" component={ProfileAddressesScreen} />
+      <ProfileStack.Screen name="ProfilePayments" component={ProfileDetailScreen} />
+      <ProfileStack.Screen name="ProfileNotifications" component={ProfileNotificationsScreen} />
+      <ProfileStack.Screen name="ProfileHelp" component={ProfileDetailScreen} />
+      <ProfileStack.Screen name="ProfileAbout" component={ProfileDetailScreen} />
+    </ProfileStack.Navigator>
+  );
+}
 
 function CatalogNavigator() {
   return (
@@ -96,10 +111,6 @@ function OrdersNavigator() {
       <OrdersStack.Screen name="KonfirmasiTerimaEscrow" component={OrderConfirmEscrowScreen} />
       <OrdersStack.Screen name="TransaksiSelesaiRating" component={OrderCompletedRatingScreen} />
       <OrdersStack.Screen name="SertifikatDigital" component={CertificateDigitalScreen} />
-      <OrdersStack.Screen name="EksporSertifikatPdf" component={CertificatePdfExportScreen} />
-      <OrdersStack.Screen name="NotifikasiDownloadSertifikat" component={CertificateDownloadNotifScreen} />
-      <OrdersStack.Screen name="PdfViewerSertifikatHal1" component={CertificatePdfPage1Screen} />
-      <OrdersStack.Screen name="PdfViewerSertifikatHal2" component={CertificatePdfPage2Screen} />
     </OrdersStack.Navigator>
   );
 }
@@ -111,9 +122,6 @@ function WalletNavigator() {
       <WalletStack.Screen name="RiwayatMutasiDompet" component={WalletMutationsScreen} />
       <WalletStack.Screen name="TarikSaldoInstanBca" component={WithdrawBcaScreen} />
       <WalletStack.Screen name="ModalSuksesTransferBca" component={WithdrawSuccessReceiptScreen} />
-      <WalletStack.Screen name="EksporRekeningKoran" component={ExportStatementScreen} />
-      <WalletStack.Screen name="NotifikasiUnduhanRekeningKoran" component={StatementDownloadNotifScreen} />
-      <WalletStack.Screen name="PdfViewerRekeningKoran" component={StatementPdfViewerScreen} />
     </WalletStack.Navigator>
   );
 }
@@ -231,7 +239,7 @@ export default function AppNavigator() {
         {user.role === 'admin' && (
           <Tab.Screen name="DutaHubTab" component={AdminNavigator} options={{ title: 'Operasional' }} />
         )}
-        <Tab.Screen name="ProfilTab" component={ProfileScreen} options={{ title: 'Profil' }} />
+        <Tab.Screen name="ProfilTab" component={ProfileNavigator} options={{ title: 'Profil' }} />
       </Tab.Navigator>
     </NavigationContainer>
   );

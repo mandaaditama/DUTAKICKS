@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Modal, Text, TouchableOpacity, View } from 'react-native';
 import { Card, OutlineButton, PrimaryButton } from './UI';
+import PaymentMethodSelector from './PaymentMethodSelector';
 import { supabase } from '../lib/supabase';
-import { formatRp } from '../theme/tokens';
+import { COLORS, FONTS, RADIUS, formatRp } from '../theme/tokens';
 
 async function fetchListings(sneakerId) {
   if (!supabase) {
@@ -30,6 +31,8 @@ export default function ListingList({
 }) {
   const [items, setItems] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [purchaseListing, setPurchaseListing] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('BCA Virtual Account');
   const [loadedSneakerId, setLoadedSneakerId] = useState(null);
   const loading = Boolean(supabase) && loadedSneakerId !== sneakerId;
   const selectedItems = items.filter(
@@ -55,16 +58,17 @@ export default function ListingList({
     };
   }, [sneakerId]);
 
-  async function buy(id) {
+  async function buy(id, method) {
     if (!supabase) return Alert.alert('Gagal membeli', 'Supabase belum dikonfigurasi.');
     setBusy(true);
     try {
-      const { error } = await supabase.rpc('beli', { p_listing: id });
+      const { error } = await supabase.rpc('beli_dengan_metode', { p_listing: id, p_payment_method: method });
       if (error) return Alert.alert('Gagal membeli', error.message);
+      setPurchaseListing(null);
       await load();
       Alert.alert(
         'Pembelian berhasil',
-        'Pembayaran simulasi berhasil diproses dan pesanan Anda sudah dibuat.',
+        `Metode ${method} dipilih. Pembayaran simulasi berhasil diproses dan pesanan Anda sudah dibuat.`,
         [{ text: 'Lihat pesanan', onPress: onBought }]
       );
     } catch (error) {
@@ -98,9 +102,12 @@ export default function ListingList({
           </Text>
           {actionMode === 'buy' ? (
             <PrimaryButton
-              title={busy ? 'Memproses pembayaran...' : 'Bayar & Beli (simulasi)'}
+              title="Pilih metode & beli"
               disabled={busy}
-              onPress={() => buy(l.id)}
+              onPress={() => {
+                setPaymentMethod('BCA Virtual Account');
+                setPurchaseListing(l);
+              }}
             />
           ) : (
             <OutlineButton
@@ -111,6 +118,39 @@ export default function ListingList({
           )}
         </View>
       ))}
+
+      <Modal visible={Boolean(purchaseListing)} transparent animationType="slide" onRequestClose={() => setPurchaseListing(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Pilih metode pembayaran</Text>
+              <TouchableOpacity onPress={() => setPurchaseListing(null)} accessibilityRole="button" accessibilityLabel="Tutup">
+                <Text style={styles.closeText}>Tutup</Text>
+              </TouchableOpacity>
+            </View>
+            {purchaseListing ? <Text style={styles.modalAmount}>{purchaseListing.eu_size} · {formatRp(purchaseListing.price)}</Text> : null}
+            <Text style={styles.modalHint}>Pilih rekening bank atau e-wallet. Pembayaran di aplikasi masih simulasi.</Text>
+            <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
+            <PrimaryButton
+              title={busy ? 'Memproses...' : 'Bayar & buat pesanan'}
+              disabled={busy || !purchaseListing}
+              onPress={() => purchaseListing && buy(purchaseListing.id, paymentMethod)}
+              style={{ marginTop: 14 }}
+            />
+            <OutlineButton title="Batal" onPress={() => setPurchaseListing(null)} style={{ marginTop: 8 }} />
+          </View>
+        </View>
+      </Modal>
     </Card>
   );
 }
+
+const styles = {
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,17,17,0.5)' },
+  modalSheet: { backgroundColor: COLORS.white, borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl, padding: 18, paddingBottom: 26 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  modalTitle: { color: COLORS.textDark, fontFamily: FONTS.displayBold, fontSize: 16 },
+  closeText: { color: COLORS.crimson, fontFamily: FONTS.bodySemiBold, fontSize: 12 },
+  modalAmount: { color: COLORS.textDark, fontFamily: FONTS.displaySemiBold, fontSize: 13, marginTop: 13 },
+  modalHint: { color: COLORS.textSubtle, fontFamily: FONTS.bodyRegular, fontSize: 11, lineHeight: 16, marginVertical: 10 },
+};

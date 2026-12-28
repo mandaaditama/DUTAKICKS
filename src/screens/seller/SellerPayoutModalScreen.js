@@ -13,8 +13,8 @@ export default function SellerPayoutModalScreen({ route, navigation }) {
   return (
     <View style={styles.container}>
       <HeaderBar
-        title="Payout Receipt Modal"
-        subtitle="DutaVault Escrow • BCA Fast Settlement"
+        title="DutaKicks"
+        showBrandMark={false}
         onBack={() => navigation.goBack()}
       />
 

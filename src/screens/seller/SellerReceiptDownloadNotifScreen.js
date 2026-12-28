@@ -11,8 +11,8 @@ export default function SellerReceiptDownloadNotifScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <HeaderBar
-        title="Download Selesai"
-        subtitle="Pengelola Unduhan • Baru Saja"
+        title="DutaKicks"
+        showBrandMark={false}
         onBack={() => navigation.goBack()}
       />
 

@@ -1,0 +1,15 @@
+export const PAYMENT_METHODS = [
+  { id: 'BCA Virtual Account', label: 'BCA Virtual Account', bankName: 'PT Bank Central Asia Tbk', group: 'Bank', icon: 'account-balance' },
+  { id: 'Mandiri Virtual Account', label: 'Mandiri Virtual Account', bankName: 'PT Bank Mandiri (Persero) Tbk', group: 'Bank', icon: 'account-balance' },
+  { id: 'BNI Virtual Account', label: 'BNI Virtual Account', bankName: 'PT Bank Negara Indonesia (Persero) Tbk', group: 'Bank', icon: 'account-balance' },
+  { id: 'BRI Virtual Account', label: 'BRI Virtual Account', bankName: 'PT Bank Rakyat Indonesia (Persero) Tbk', group: 'Bank', icon: 'account-balance' },
+  { id: 'BSI Virtual Account', label: 'BSI Virtual Account', bankName: 'PT Bank Syariah Indonesia Tbk', group: 'Bank', icon: 'account-balance' },
+  { id: 'CIMB Niaga Virtual Account', label: 'CIMB Niaga Virtual Account', bankName: 'PT Bank CIMB Niaga Tbk', group: 'Bank', icon: 'account-balance' },
+  { id: 'Permata Virtual Account', label: 'Permata Virtual Account', bankName: 'PT Bank Permata Tbk', group: 'Bank', icon: 'account-balance' },
+  { id: 'Danamon Virtual Account', label: 'Danamon Virtual Account', bankName: 'PT Bank Danamon Indonesia Tbk', group: 'Bank', icon: 'account-balance' },
+  { id: 'BTN Virtual Account', label: 'BTN Virtual Account', bankName: 'PT Bank Tabungan Negara (Persero) Tbk', group: 'Bank', icon: 'account-balance' },
+  { id: 'GoPay', label: 'GoPay', group: 'E-wallet', icon: 'account-balance-wallet' },
+  { id: 'OVO', label: 'OVO', group: 'E-wallet', icon: 'account-balance-wallet' },
+  { id: 'DANA', label: 'DANA', group: 'E-wallet', icon: 'account-balance-wallet' },
+  { id: 'ShopeePay', label: 'ShopeePay', group: 'E-wallet', icon: 'account-balance-wallet' },
+];

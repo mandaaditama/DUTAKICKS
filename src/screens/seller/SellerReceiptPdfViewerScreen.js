@@ -10,9 +10,8 @@ export default function SellerReceiptPdfViewerScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <HeaderBar
-        dark
-        title="STRUK-PENCAIRAN-BCA-98214.pdf"
-        subtitle="480 KB • PDF/A-1b • SHA-256 Valid"
+        title="DutaKicks"
+        showBrandMark={false}
         onBack={() => navigation.goBack()}
       />
 

@@ -1,20 +1,22 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Badge, Card, HeaderBar } from '../../components/UI';
 import { supabase } from '../../lib/supabase';
 import { COLORS, FONTS, RADIUS, formatRp } from '../../theme/tokens';
 
 const FILTERS = [
-  { id: 'needs_review', label: 'Perlu ditinjau' },
+  { id: 'needs_review', label: 'Perlu tindakan' },
   { id: 'all', label: 'Semua' },
   { id: 'in_progress', label: 'Diproses' },
   { id: 'finished', label: 'Selesai' },
@@ -24,13 +26,14 @@ const STATUS = {
   bid_accepted: { label: 'Menunggu penjual mengirim', variant: 'amber' },
   shipping_to_hub: { label: 'Paket menuju hub', variant: 'amber' },
   verifying_27_points: { label: 'Menunggu pemeriksaan admin', variant: 'crimson' },
+  verified_ready_to_ship: { label: 'Lolos, siap dikirim', variant: 'emerald' },
   verified_in_transit: { label: 'Lolos, menuju pembeli', variant: 'emerald' },
   completed: { label: 'Selesai', variant: 'emerald' },
   cancelled: { label: 'Ditolak dan dana dikembalikan', variant: 'neutral' },
 };
 
 function groupForStatus(status) {
-  if (status === 'shipping_to_hub' || status === 'verifying_27_points') return 'needs_review';
+  if (status === 'shipping_to_hub' || status === 'verifying_27_points' || status === 'verified_ready_to_ship') return 'needs_review';
   if (status === 'bid_accepted' || status === 'verified_in_transit') return 'in_progress';
   if (status === 'completed' || status === 'cancelled') return 'finished';
   return 'in_progress';
@@ -44,6 +47,8 @@ export default function AdminOperationsDashboardScreen({ navigation }) {
   const [loadError, setLoadError] = useState('');
   const [confirmOrder, setConfirmOrder] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
+  const [successNotice, setSuccessNotice] = useState('');
+  const [shippingInputs, setShippingInputs] = useState({});
 
   const loadOrders = useCallback(async () => {
     if (!supabase) {
@@ -56,7 +61,7 @@ export default function AdminOperationsDashboardScreen({ navigation }) {
     setLoadError('');
     const { data: rows, error } = await supabase
       .from('orders')
-      .select('id,order_code,sneaker_id,buyer_id,seller_id,eu_size,us_size,price,status,escrow_status,verification_progress,created_at')
+      .select('id,order_code,sneaker_id,buyer_id,seller_id,eu_size,us_size,price,status,escrow_status,verification_progress,courier_name,tracking_number,created_at')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -95,13 +100,9 @@ export default function AdminOperationsDashboardScreen({ navigation }) {
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => {
-      if (active) loadOrders();
-    });
-    return () => { active = false; };
-  }, [loadOrders]);
+  useFocusEffect(useCallback(() => {
+    loadOrders();
+  }, [loadOrders]));
 
   const counts = useMemo(() => ({
     total: orders.length,
@@ -127,7 +128,49 @@ export default function AdminOperationsDashboardScreen({ navigation }) {
     }
     await loadOrders();
     setBusyOrderId(null);
-    setActionNotice({ type: 'success', text: `Pesanan ${order.order_code} berubah menjadi “Menunggu pemeriksaan admin”. Checklist 27 titik sekarang tersedia.` });
+    setSuccessNotice(`Pesanan ${order.order_code} masuk tahap pemeriksaan admin. Checklist 27 titik sekarang tersedia.`);
+  }
+
+  function updateShippingInput(orderId, field, value) {
+    setShippingInputs((current) => ({
+      ...current,
+      [orderId]: { ...current[orderId], [field]: value },
+    }));
+  }
+
+  async function markOrderShipped(order) {
+    const input = shippingInputs[order.id] || {};
+    const courierName = String(input.courierName || '').trim();
+    const trackingNumber = String(input.trackingNumber || '').trim();
+    if (!courierName || !trackingNumber) {
+      setActionNotice({ type: 'error', text: 'Isi nama kurir dan nomor resi sebelum menandai paket dikirim.' });
+      return;
+    }
+
+    setBusyOrderId(order.id);
+    setActionNotice(null);
+    try {
+      const { error } = await supabase.rpc('mark_order_shipped_to_buyer', {
+        p_order: order.id,
+        p_courier_name: courierName,
+        p_tracking_number: trackingNumber,
+      });
+      if (error) {
+        setActionNotice({ type: 'error', text: `Pengiriman belum tercatat: ${error.message}` });
+        return;
+      }
+      setShippingInputs((current) => {
+        const next = { ...current };
+        delete next[order.id];
+        return next;
+      });
+      await loadOrders();
+      setSuccessNotice(`Kurir dan resi pesanan ${order.order_code} sudah dicatat. Pembeli dapat melihat informasi pengiriman.`);
+    } catch (error) {
+      setActionNotice({ type: 'error', text: `Pengiriman belum tercatat: ${error.message || 'Silakan coba lagi.'}` });
+    } finally {
+      setBusyOrderId(null);
+    }
   }
 
   function renderOrder(order) {
@@ -165,6 +208,13 @@ export default function AdminOperationsDashboardScreen({ navigation }) {
           <Text style={styles.personText}><Text style={styles.personLabel}>Escrow </Text>{order.escrow_status || '—'}</Text>
         </View>
 
+        {order.status === 'verified_in_transit' ? (
+          <View style={styles.peopleBox}>
+            <Text style={styles.personText}><Text style={styles.personLabel}>Kurir </Text>{order.courier_name || 'Belum dicatat'}</Text>
+            <Text style={styles.personText}><Text style={styles.personLabel}>Nomor resi </Text>{order.tracking_number || 'Belum dicatat'}</Text>
+          </View>
+        ) : null}
+
         {order.status === 'shipping_to_hub' ? (
           <TouchableOpacity
             disabled={isBusy}
@@ -186,6 +236,41 @@ export default function AdminOperationsDashboardScreen({ navigation }) {
             <MaterialIcons name="fact-check" size={18} color={COLORS.white} />
             <Text style={styles.primaryActionText}>Buka checklist 27 titik</Text>
           </TouchableOpacity>
+        ) : null}
+        {order.status === 'verified_ready_to_ship' ? (
+          <View style={styles.shippingForm}>
+            <Text style={styles.shippingFormTitle}>Pemeriksaan lolos. Catat penyerahan paket ke kurir.</Text>
+            <TextInput
+              value={shippingInputs[order.id]?.courierName || ''}
+              onChangeText={(value) => updateShippingInput(order.id, 'courierName', value)}
+              placeholder="Nama kurir, misalnya JNE"
+              placeholderTextColor={COLORS.textSubtle}
+              style={styles.shippingInput}
+              maxLength={80}
+              editable={!isBusy}
+              accessibilityLabel={`Nama kurir pesanan ${order.order_code}`}
+            />
+            <TextInput
+              value={shippingInputs[order.id]?.trackingNumber || ''}
+              onChangeText={(value) => updateShippingInput(order.id, 'trackingNumber', value)}
+              placeholder="Nomor resi"
+              placeholderTextColor={COLORS.textSubtle}
+              style={styles.shippingInput}
+              maxLength={120}
+              autoCapitalize="characters"
+              editable={!isBusy}
+              accessibilityLabel={`Nomor resi pesanan ${order.order_code}`}
+            />
+            <TouchableOpacity
+              disabled={isBusy}
+              style={[styles.actionButton, styles.primaryAction, isBusy && styles.disabledAction]}
+              onPress={() => markOrderShipped(order)}
+              accessibilityRole="button"
+            >
+              {isBusy ? <ActivityIndicator color={COLORS.white} /> : <MaterialIcons name="local-shipping" size={18} color={COLORS.white} />}
+              <Text style={styles.primaryActionText}>{isBusy ? 'Menyimpan pengiriman...' : 'Paket diserahkan ke kurir'}</Text>
+            </TouchableOpacity>
+          </View>
         ) : null}
       </Card>
     );
@@ -216,7 +301,7 @@ export default function AdminOperationsDashboardScreen({ navigation }) {
 
         <View style={styles.kpiGrid}>
           <Kpi label="TOTAL PESANAN" value={counts.total} icon="receipt-long" />
-          <Kpi label="PERLU DITINJAU" value={counts.review} icon="pending-actions" color={COLORS.crimson} />
+          <Kpi label="PERLU TINDAKAN" value={counts.review} icon="pending-actions" color={COLORS.crimson} />
           <Kpi label="DIKIRIM KE BUYER" value={counts.transit} icon="local-shipping" color={COLORS.emerald} />
           <Kpi label="SELESAI" value={counts.completed} icon="task-alt" />
         </View>
@@ -246,7 +331,7 @@ export default function AdminOperationsDashboardScreen({ navigation }) {
           })}
         </ScrollView>
 
-        {actionNotice ? (
+        {actionNotice?.type === 'error' ? (
           <View style={[styles.actionNotice, actionNotice.type === 'error' && styles.actionNoticeError]}>
             <MaterialIcons
               name={actionNotice.type === 'error' ? 'error-outline' : 'check-circle'}
@@ -317,6 +402,29 @@ export default function AdminOperationsDashboardScreen({ navigation }) {
           </View>
         </View>
       </Modal>
+      <Modal
+        visible={Boolean(successNotice)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSuccessNotice('')}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.successCard}>
+            <View style={styles.successIcon}>
+              <MaterialIcons name="check-circle" size={28} color={COLORS.emeraldDark} />
+            </View>
+            <Text style={styles.successTitle}>Berhasil</Text>
+            <Text style={styles.successCopy}>{successNotice}</Text>
+            <TouchableOpacity
+              style={styles.successCloseButton}
+              onPress={() => setSuccessNotice('')}
+              accessibilityRole="button"
+            >
+              <Text style={styles.successCloseText}>Tutup</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -369,11 +477,20 @@ const styles = StyleSheet.create({
   personText: { color: COLORS.textDark, fontFamily: FONTS.bodyRegular, fontSize: 11 },
   personLabel: { color: COLORS.textSubtle, fontFamily: FONTS.bodySemiBold },
   actionButton: { minHeight: 43, paddingHorizontal: 12, borderRadius: RADIUS.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  shippingForm: { gap: 8, marginTop: 12 },
+  shippingFormTitle: { color: COLORS.textDark, fontFamily: FONTS.bodySemiBold, fontSize: 11, lineHeight: 16 },
+  shippingInput: { minHeight: 42, borderWidth: 1, borderColor: COLORS.borderDefault, borderRadius: RADIUS.md, backgroundColor: COLORS.white, color: COLORS.textDark, fontFamily: FONTS.bodyRegular, fontSize: 12, paddingHorizontal: 11 },
   primaryAction: { backgroundColor: COLORS.obsidian, marginTop: 12 },
   primaryActionText: { color: COLORS.white, fontFamily: FONTS.displayBold, fontSize: 12 },
   disabledAction: { opacity: 0.5 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(17,17,17,0.5)', alignItems: 'center', justifyContent: 'center', padding: 22 },
   confirmCard: { width: '100%', maxWidth: 420, backgroundColor: COLORS.white, borderRadius: RADIUS.xl, padding: 20 },
+  successCard: { width: '100%', maxWidth: 420, alignItems: 'center', backgroundColor: COLORS.white, borderRadius: RADIUS.xl, padding: 22 },
+  successIcon: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.full, backgroundColor: COLORS.emeraldSoft },
+  successTitle: { color: COLORS.textDark, fontFamily: FONTS.displayBold, fontSize: 17, textAlign: 'center', marginTop: 12 },
+  successCopy: { color: COLORS.textSubtle, fontFamily: FONTS.bodyRegular, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 7 },
+  successCloseButton: { minHeight: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginTop: 17, borderRadius: RADIUS.md, backgroundColor: COLORS.obsidian },
+  successCloseText: { color: COLORS.white, fontFamily: FONTS.displayBold, fontSize: 12 },
   confirmIcon: { width: 48, height: 48, borderRadius: RADIUS.full, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.amberSoft, alignSelf: 'center' },
   confirmTitle: { color: COLORS.textDark, fontFamily: FONTS.displayBold, fontSize: 17, textAlign: 'center', marginTop: 14 },
   confirmCopy: { color: COLORS.textSubtle, fontFamily: FONTS.bodyRegular, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 8 },

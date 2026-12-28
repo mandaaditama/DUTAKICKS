@@ -1,14 +1,14 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Badge, Card, HeaderBar, OutlineButton, PriceText } from '../../components/UI';
+import { Badge, Card, HeaderBar, PriceText } from '../../components/UI';
 import { useApp } from '../../context/AppContext';
 import { COLORS, FONTS, RADIUS } from '../../theme/tokens';
 
 const FILTERS = [
-  { id: 'all', label: 'Semua Mutasi' },
-  { id: 'payout_bca', label: 'Pencairan (BCA)' },
-  { id: 'escrow_release', label: 'Penjualan Sukses' },
-  { id: 'escrow_hold', label: 'Tertahan (Hold)' },
+  { id: 'all', label: 'Semua' },
+  { id: 'payout_bca', label: 'Pencairan' },
+  { id: 'escrow_release', label: 'Dana masuk' },
+  { id: 'escrow_hold', label: 'Escrow' },
 ];
 
 export default function WalletMutationsScreen({ navigation }) {
@@ -22,32 +22,13 @@ export default function WalletMutationsScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <HeaderBar
-        title="Riwayat Mutasi & Escrow"
-        subtitle="Escrow Engine â€¢ DutaVault v4.2"
+        title="DutaKicks"
+        showBrandMark={false}
         onBack={() => navigation.goBack()}
-        rightIcon="picture-as-pdf"
-        onRightPress={() => navigation.navigate('EksporRekeningKoran')}
       />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        <Card style={{ backgroundColor: COLORS.obsidian, borderColor: COLORS.obsidian }}>
-          <Text style={styles.summaryTitle}>Ringkasan Mutasi Kas Penjual (Okt 2024)</Text>
-          <View style={styles.summaryGrid}>
-            <View>
-              <Text style={styles.metaLight}>Payout BCA</Text>
-              <PriceText value={4850000} style={{ fontSize: 14, color: COLORS.white }} />
-            </View>
-            <View>
-              <Text style={styles.metaLight}>Dana Masuk</Text>
-              <PriceText value={4000000} style={{ fontSize: 14, color: COLORS.emeraldBright }} />
-            </View>
-            <View>
-              <Text style={styles.metaLight}>Hold Escrow</Text>
-              <PriceText value={wallet.escrowHoldBalance} style={{ fontSize: 14, color: COLORS.amberSoft }} />
-            </View>
-          </View>
-        </Card>
-
+        <Text style={styles.pageTitle}>Riwayat Mutasi</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
           {FILTERS.map((f) => {
             const active = filter === f.id;
@@ -63,11 +44,11 @@ export default function WalletMutationsScreen({ navigation }) {
           })}
         </ScrollView>
 
-        {items.map((tx) => (
+        {items.length ? items.map((tx) => (
           <Card key={tx.id} style={{ marginBottom: 10 }}>
             <View style={styles.rowBetween}>
               <Badge
-                label={tx.status === 'settled' ? 'SELESAI â€¢ BI-FAST' : 'TERTAHAN (HOLD)'}
+                label={tx.status === 'settled' ? 'Selesai' : 'Tertahan'}
                 variant={tx.status === 'settled' ? 'emerald' : 'amber'}
               />
               <Text style={styles.metaText}>{tx.dateLabel}</Text>
@@ -85,14 +66,8 @@ export default function WalletMutationsScreen({ navigation }) {
               />
             </View>
           </Card>
-        ))}
+        )) : <Card><Text style={styles.emptyText}>Belum ada transaksi untuk filter ini.</Text></Card>}
 
-        <OutlineButton
-          title="Ekspor Rekening Koran PDF"
-          icon="picture-as-pdf"
-          onPress={() => navigation.navigate('EksporRekeningKoran')}
-          style={{ marginTop: 8 }}
-        />
       </ScrollView>
     </View>
   );
@@ -100,9 +75,7 @@ export default function WalletMutationsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.canvas },
-  summaryTitle: { fontFamily: FONTS.displayBold, fontSize: 13, color: COLORS.white, marginBottom: 10 },
-  summaryGrid: { flexDirection: 'row', justifyContent: 'space-between' },
-  metaLight: { fontFamily: FONTS.bodyRegular, fontSize: 10, color: '#9CA3AF' },
+  pageTitle: { fontFamily: FONTS.displayBold, fontSize: 22, color: COLORS.textDark },
   filterRow: { gap: 8, paddingVertical: 14 },
   pill: {
     paddingHorizontal: 12,
@@ -118,4 +91,5 @@ const styles = StyleSheet.create({
   txTitle: { fontFamily: FONTS.displayBold, fontSize: 13, color: COLORS.textDark, marginTop: 6 },
   metaText: { fontFamily: FONTS.bodyRegular, fontSize: 11, color: COLORS.textSubtle, marginTop: 2 },
   refText: { fontFamily: FONTS.bodySemiBold, fontSize: 11, color: COLORS.textSubtle },
+  emptyText: { fontFamily: FONTS.bodyRegular, fontSize: 12, color: COLORS.textSubtle },
 });

@@ -1,5 +1,6 @@
 ﻿import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
   ActivityIndicator,
   FlatList,
   Image,
@@ -13,16 +14,20 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Card, HeaderBar } from '../../components/UI';
+import { useApp } from '../../context/AppContext';
 import { supabase } from '../../lib/supabase';
 import { COLORS, FONTS, RADIUS, formatRp } from '../../theme/tokens';
 
 export default function CatalogHomeScreen({ navigation }) {
+  const { user } = useApp();
   const [items, setItems] = useState([]);
+  const [wishlistIds, setWishlistIds] = useState([]);
   const [pesan, setPesan] = useState('Memuat...');
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [selectedBrand, setSelectedBrand] = useState(null);
   const [sortOrder, setSortOrder] = useState('asc');
+  const isBuyer = user?.role === 'buyer';
 
   const brands = useMemo(
     () => [...new Set(items.map((item) => item.brand).filter(Boolean))]
@@ -168,7 +173,40 @@ export default function CatalogHomeScreen({ navigation }) {
     setPesan(products.length ? '' : 'Belum ada sepatu yang dijual.');
   }, []);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  const loadWishlist = useCallback(async () => {
+    if (!supabase || !isBuyer || user?.isDemo) {
+      setWishlistIds([]);
+      return;
+    }
+    const { data, error } = await supabase.from('buyer_wishlist').select('sneaker_id');
+    if (!error) setWishlistIds((data || []).map((row) => row.sneaker_id));
+  }, [isBuyer, user?.isDemo]);
+
+  useFocusEffect(useCallback(() => {
+    load();
+    loadWishlist();
+  }, [load, loadWishlist]));
+
+  async function toggleWishlist(sneaker) {
+    if (!supabase || !user || user.isDemo) {
+      Alert.alert('Wishlist perlu akun aktif', 'Masuk dengan akun pembeli aktif agar wishlist tersimpan.');
+      return;
+    }
+    const isSaved = wishlistIds.includes(sneaker.id);
+    const { data: profileId, error: profileError } = await supabase.rpc('current_dk_profile_id');
+    if (profileError || !profileId) {
+      Alert.alert('Wishlist belum diperbarui', profileError?.message || 'Profil pembeli tidak ditemukan.');
+      return;
+    }
+    const result = isSaved
+      ? await supabase.from('buyer_wishlist').delete().eq('profile_id', profileId).eq('sneaker_id', sneaker.id)
+      : await supabase.from('buyer_wishlist').insert({ profile_id: profileId, sneaker_id: sneaker.id });
+    if (result.error) {
+      Alert.alert('Wishlist belum diperbarui', result.error.message);
+      return;
+    }
+    setWishlistIds((previous) => isSaved ? previous.filter((id) => id !== sneaker.id) : [...previous, sneaker.id]);
+  }
 
   return (
     <View style={styles.container}>
@@ -291,21 +329,34 @@ export default function CatalogHomeScreen({ navigation }) {
             ) : null}
           </View>
         )}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            onPress={() => navigation.navigate('DetailProduk', { sneaker: item })}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={`Lihat ${item.name}, mulai ${formatRp(item.lowestAsk)}`}
-          >
+        renderItem={({ item }) => {
+          const isSaved = wishlistIds.includes(item.id);
+          return (
             <Card style={styles.productCard}>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('DetailProduk', { sneaker: item })}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={`Lihat ${item.name}, mulai ${formatRp(item.lowestAsk)}`}
+              >
               <Image source={{ uri: item.imageUrl }} style={styles.productImage} resizeMode="contain" />
               <Text style={styles.brandName}>{item.brand}</Text>
               <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
               <Text style={styles.startingPrice}>Mulai {formatRp(item.lowestAsk)}</Text>
+              </TouchableOpacity>
+              {isBuyer ? (
+                <TouchableOpacity
+                  onPress={() => toggleWishlist(item)}
+                  style={styles.favoriteButton}
+                  accessibilityRole="button"
+                  accessibilityLabel={isSaved ? `Hapus ${item.name} dari wishlist` : `Simpan ${item.name} ke wishlist`}
+                >
+                  <MaterialIcons name={isSaved ? 'favorite' : 'favorite-border'} size={21} color={isSaved ? COLORS.crimson : COLORS.textDark} />
+                </TouchableOpacity>
+              ) : null}
             </Card>
-          </TouchableOpacity>
-        )}
+          );
+        }}
       />
     </View>
   );
@@ -360,7 +411,8 @@ const styles = StyleSheet.create({
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   emptyText: { marginTop: 10, fontFamily: FONTS.bodyRegular, fontSize: 13, color: COLORS.textSubtle, textAlign: 'center' },
   clearFilters: { marginTop: 12, fontFamily: FONTS.bodySemiBold, fontSize: 12, color: COLORS.crimson },
-  productCard: { marginBottom: 12, padding: 12 },
+  productCard: { position: 'relative', marginBottom: 12, padding: 12 },
+  favoriteButton: { position: 'absolute', top: 12, right: 12, width: 38, height: 38, borderRadius: RADIUS.full, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.borderLight },
   productImage: { width: '100%', height: 150 },
   brandName: { marginTop: 6, fontFamily: FONTS.bodySemiBold, fontSize: 10, color: COLORS.crimson },
   productName: { marginTop: 3, fontFamily: FONTS.displayBold, fontSize: 14, lineHeight: 20, color: COLORS.textDark },

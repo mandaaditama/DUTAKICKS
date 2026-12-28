@@ -31,7 +31,7 @@ export function AppProvider({ children }) {
     shippingFee: 25000,
     totalAmount: 2225000,
   });
-  const [expPoints, setExpPoints] = useState(350);
+  const [expPoints, setExpPoints] = useState(0);
   const [sellerRole, setSellerRole] = useState('buyer');
   const [incomingOfferAccepted, setIncomingOfferAccepted] = useState(false);
 
@@ -205,11 +205,18 @@ export function AppProvider({ children }) {
     if (!user || user.isDemo || user.role || !supabase) return;
     supabase
       .from('profiles')
-      .select('role,full_name,username,bank_name,bank_account,bank_holder')
+      .select('role,full_name,username,bank_name,bank_account,bank_holder,exp_points,avatar_path')
       .eq('auth_user_id', user.id)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(async ({ data }) => {
         const profileRole = data?.role || user.preferredRole || 'buyer';
+        let avatarUrl = '';
+        if (data?.avatar_path) {
+          const { data: signedPhoto } = await supabase.storage
+            .from('profile-avatars')
+            .createSignedUrl(data.avatar_path, 60 * 60 * 24 * 7);
+          avatarUrl = signedPhoto?.signedUrl || '';
+        }
         setUser((p) => p && {
           ...p,
           role: profileRole,
@@ -218,7 +225,11 @@ export function AppProvider({ children }) {
           bankName: data?.bank_name || '',
           bankAccount: data?.bank_account || '',
           bankHolder: data?.bank_holder || '',
+          expPoints: Number(data?.exp_points || 0),
+          avatarPath: data?.avatar_path || null,
+          avatarUrl,
         });
+        setExpPoints(Number(data?.exp_points || 0));
       });
   }, [user]);
   async function submitBid({ listingId, sneaker, euSize, amount, validityDays, paymentMethod }) {
@@ -309,20 +320,27 @@ export function AppProvider({ children }) {
   }
 
   async function submitReview({ rating, tags, comment }) {
-    setExpPoints((prev) => prev + 50);
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('reviews').insert({
-          order_id: activeOrder.id,
-          rating,
-          tags,
-          comment,
-          exp_earned: 50,
-        });
-      } catch (_err) {
-        // Local state updated
-      }
+    if (user?.isDemo) {
+      const nextPoints = expPoints + 50;
+      setExpPoints(nextPoints);
+      setUser((previous) => previous ? { ...previous, expPoints: nextPoints } : previous);
+      return { error: null, expPoints: nextPoints, demo: true };
     }
+    if (!isSupabaseConfigured || !supabase || !user) {
+      return { error: 'Masuk ke akun pembeli untuk mengirim ulasan.' };
+    }
+
+    const { data, error } = await supabase.rpc('submit_order_review', {
+      p_order: activeOrder.id,
+      p_rating: rating,
+      p_tags: tags,
+      p_comment: comment,
+    });
+    if (error) return { error: error.message };
+    const nextPoints = Number(data || 0);
+    setExpPoints(nextPoints);
+    setUser((previous) => previous ? { ...previous, expPoints: nextPoints } : previous);
+    return { error: null, expPoints: nextPoints, demo: false };
   }
 
   async function withdrawToBca(amount) {
@@ -480,6 +498,7 @@ export function AppProvider({ children }) {
     });
     if (error) return { error: error.message };
     const u = data.user;
+    setExpPoints(0);
     setUser({
       id: u.id,
       email: u.email,
@@ -558,6 +577,7 @@ export function AppProvider({ children }) {
         isDemo: true,
       },
     };
+    setExpPoints(0);
     setUser(presets[role] || presets.buyer);
   }
 
@@ -570,6 +590,7 @@ export function AppProvider({ children }) {
       }
     }
     setUser(null);
+    setExpPoints(0);
   }
 
   async function updateProfile({ fullName, username, bankName, bankAccount, bankHolder }) {
@@ -599,6 +620,25 @@ export function AppProvider({ children }) {
         }
         : prev
     );
+    return { error: null };
+  }
+
+  async function updateProfileAvatar({ avatarPath = null, avatarUrl = null }) {
+    if (!user) return { error: 'Masuk ke akun untuk mengubah foto profil.' };
+    if (user.isDemo) {
+      setUser((prev) => prev ? { ...prev, avatarPath: null, avatarUrl } : prev);
+      return { error: null, demo: true };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { error: 'Penyimpanan foto memerlukan koneksi Supabase.' };
+    }
+
+    const { error } = await supabase.rpc('update_profile_avatar', {
+      p_avatar_path: avatarPath,
+    });
+    if (error) return { error: error.message };
+
+    setUser((prev) => prev ? { ...prev, avatarPath, avatarUrl } : prev);
     return { error: null };
   }
 
@@ -633,6 +673,7 @@ export function AppProvider({ children }) {
         signInDemo,
         signOut,
         updateProfile,
+        updateProfileAvatar,
         submitBid,
         updateOrderStatus,
         releaseEscrow,

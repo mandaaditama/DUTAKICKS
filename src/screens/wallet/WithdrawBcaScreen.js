@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Badge, Card, HeaderBar, PriceText, PrimaryButton } from '../../components/UI';
 import { useApp } from '../../context/AppContext';
@@ -27,14 +27,15 @@ export default function WithdrawBcaScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <HeaderBar
-        title="Tarik Saldo Instan"
-        subtitle="DutaPay Escrow â€¢ BCA SNAP v2.0"
+        title="DutaKicks"
+        showBrandMark={false}
         onBack={() => navigation.goBack()}
       />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
+        <Text style={styles.pageTitle}>Tarik Saldo</Text>
         <Card style={{ backgroundColor: COLORS.obsidian, borderColor: COLORS.obsidian }}>
-          <Badge label="LIVE ESCROW â€¢ BCA REAL-TIME < 2 MENIT" variant="emerald" icon="bolt" />
+          <Badge label="Saldo penjual" variant="emerald" />
           <Text style={styles.labelLight}>Saldo Tersedia untuk Ditarik</Text>
           <PriceText value={wallet.availableBalance} style={{ fontSize: 26, color: COLORS.white }} />
         </Card>
@@ -46,9 +47,8 @@ export default function WithdrawBcaScreen({ navigation }) {
               <Text style={styles.bankTitle}>
                 {wallet.bankName} a.n. {wallet.bankHolder}
               </Text>
-              <Text style={styles.metaText}>{wallet.bankAccount} â€¢ Terverifikasi KTP</Text>
+              <Text style={styles.metaText}>{wallet.bankAccount}</Text>
             </View>
-            <Badge label="Prioritas Tier 1" variant="emerald" icon="check-circle" />
           </View>
         </Card>
 
@@ -117,6 +117,7 @@ export default function WithdrawBcaScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.canvas },
+  pageTitle: { fontFamily: FONTS.displayBold, fontSize: 22, color: COLORS.textDark, marginBottom: 14 },
   labelLight: { fontFamily: FONTS.bodyRegular, fontSize: 11, color: '#9CA3AF', marginTop: 10 },
   sectionTitle: { fontFamily: FONTS.displayBold, fontSize: 14, color: COLORS.textDark },
   bankBox: {

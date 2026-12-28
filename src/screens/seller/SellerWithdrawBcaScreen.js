@@ -28,8 +28,8 @@ export default function SellerWithdrawBcaScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <HeaderBar
-        title="Tarik Saldo Instan"
-        subtitle="DutaVault Escrow Encrypted • Bebas Admin VIP"
+        title="DutaKicks"
+        showBrandMark={false}
         onBack={() => navigation.goBack()}
       />
 

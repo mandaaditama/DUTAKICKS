@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
+  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -8,9 +9,11 @@ import {
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { Card, HeaderBar } from '../../components/UI';
 import ListingList from '../../components/ListingList';
 import { useApp } from '../../context/AppContext';
+import { supabase } from '../../lib/supabase';
 import { COLORS, FONTS, RADIUS, formatRp } from '../../theme/tokens';
 
 function sizeValue(value, unit) {
@@ -22,15 +25,63 @@ function formatSize(value, unit) {
 }
 
 export default function ProductDetailScreen({ route, navigation }) {
-  const { sneakers, selectedSize } = useApp();
+  const { sneakers, selectedSize, user } = useApp();
   const sneaker = route?.params?.sneaker || sneakers[0];
   const [chosenSize, setChosenSize] = useState(
     sneaker.sizes.find((size) => size.eu === selectedSize) || sneaker.sizes[0]
   );
   const [sizeDropdownOpen, setSizeDropdownOpen] = useState(false);
   const [listingMode, setListingMode] = useState(null);
+  const [wishlistSaved, setWishlistSaved] = useState(false);
+  const [wishlistBusy, setWishlistBusy] = useState(false);
   const scrollRef = useRef(null);
   const scrollToListings = useRef(false);
+  const isActiveBuyer = Boolean(user && !user.isDemo && user.role === 'buyer');
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    async function loadWishlistState() {
+      if (!supabase || !isActiveBuyer) {
+        setWishlistSaved(false);
+        return;
+      }
+      const { data: profileId } = await supabase.rpc('current_dk_profile_id');
+      if (!profileId) return;
+      const { data } = await supabase
+        .from('buyer_wishlist')
+        .select('sneaker_id')
+        .eq('profile_id', profileId)
+        .eq('sneaker_id', sneaker.id)
+        .maybeSingle();
+      if (active) setWishlistSaved(Boolean(data));
+    }
+    loadWishlistState();
+    return () => { active = false; };
+  }, [sneaker.id, isActiveBuyer]));
+
+  async function toggleWishlist() {
+    if (!supabase || !user || user.isDemo || user.role !== 'buyer') {
+      Alert.alert('Wishlist perlu akun pembeli', 'Masuk dengan akun pembeli aktif untuk menyimpan produk ke wishlist.');
+      return;
+    }
+    if (wishlistBusy) return;
+    setWishlistBusy(true);
+    const { data: profileId, error: profileError } = await supabase.rpc('current_dk_profile_id');
+    if (profileError || !profileId) {
+      setWishlistBusy(false);
+      Alert.alert('Wishlist belum diperbarui', profileError?.message || 'Profil pembeli tidak ditemukan.');
+      return;
+    }
+    const result = wishlistSaved
+      ? await supabase.from('buyer_wishlist').delete().eq('profile_id', profileId).eq('sneaker_id', sneaker.id)
+      : await supabase.from('buyer_wishlist').insert({ profile_id: profileId, sneaker_id: sneaker.id });
+    setWishlistBusy(false);
+    if (result.error) {
+      Alert.alert('Wishlist belum diperbarui', result.error.message);
+      return;
+    }
+    setWishlistSaved((previous) => !previous);
+  }
 
   function showListings(mode) {
     setSizeDropdownOpen(false);
@@ -76,6 +127,8 @@ export default function ProductDetailScreen({ route, navigation }) {
         title="Detail Produk"
         subtitle="Pilih varian dan ukuran"
         onBack={() => navigation.goBack()}
+        rightIcon={user?.role === 'buyer' ? wishlistSaved ? 'favorite' : 'favorite-border' : undefined}
+        onRightPress={toggleWishlist}
       />
 
       <ScrollView

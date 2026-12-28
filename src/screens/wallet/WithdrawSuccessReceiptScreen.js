@@ -1,7 +1,7 @@
-﻿import React from 'react';
+import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Badge, Card, HeaderBar, OutlineButton, PriceText, PrimaryButton } from '../../components/UI';
+import { Badge, Card, HeaderBar, OutlineButton, PriceText } from '../../components/UI';
 import { useApp } from '../../context/AppContext';
 import { COLORS, FONTS, RADIUS } from '../../theme/tokens';
 
@@ -13,8 +13,8 @@ export default function WithdrawSuccessReceiptScreen({ route, navigation }) {
   return (
     <View style={styles.container}>
       <HeaderBar
-        title="Status Pencairan Saldo"
-        subtitle="Official Settlement Receipt â€¢ BCA SNAP"
+        title="DutaKicks"
+        showBrandMark={false}
         onBack={() => navigation.goBack()}
       />
 
@@ -23,20 +23,19 @@ export default function WithdrawSuccessReceiptScreen({ route, navigation }) {
           <View style={styles.iconCircle}>
             <MaterialIcons name="check-circle" size={38} color={COLORS.emerald} />
           </View>
-          <Badge label="TRANSFER BERHASIL REAL-TIME" variant="emerald" />
+          <Badge label="Pencairan berhasil" variant="emerald" />
           <Text style={styles.title}>Pencairan Dana Berhasil!</Text>
           <Text style={styles.desc}>
             Dana payout penjualan sneakers telah ditransfer langsung ke rekening BCA tujuan.
           </Text>
           <Text style={styles.metaLabel}>Nominal Bersih Diterima</Text>
           <PriceText value={amount} style={{ fontSize: 28, color: COLORS.emeraldDark, marginVertical: 4 }} />
-          <Badge label="BCA Fast Instant Settlement â€¢ 42 detik" variant="neutral" icon="bolt" />
         </Card>
 
         <Card style={{ marginTop: 14 }}>
           <View style={styles.rowBetween}>
             <Text style={styles.metaLabel}>Rekening Tujuan</Text>
-            <Text style={styles.boldVal}>{wallet.bankHolder} (BCA â€¢ {wallet.bankAccount})</Text>
+            <Text style={styles.boldVal}>{wallet.bankHolder} (BCA, {wallet.bankAccount})</Text>
           </View>
           <View style={styles.rowBetween}>
             <Text style={styles.metaLabel}>No. Referensi BCA</Text>
@@ -53,11 +52,6 @@ export default function WithdrawSuccessReceiptScreen({ route, navigation }) {
         </Card>
 
         <View style={{ gap: 10, marginTop: 18 }}>
-          <PrimaryButton
-            title="Unduh Rekening Koran Resmi (PDF)"
-            icon="file-download"
-            onPress={() => navigation.navigate('EksporRekeningKoran')}
-          />
           <OutlineButton
             title="Kembali ke Inventaris & Dompet"
             onPress={() => navigation.navigate('InventarisDompetPenjual')}

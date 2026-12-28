@@ -84,7 +84,7 @@ create table if not exists public.orders (
   us_size text not null,
   price bigint not null,
   status text not null default 'bid_accepted' check (
-    status in ('bid_accepted', 'shipping_to_hub', 'verifying_27_points', 'verified_in_transit', 'completed', 'cancelled')
+    status in ('bid_accepted', 'shipping_to_hub', 'verifying_27_points', 'verified_ready_to_ship', 'verified_in_transit', 'completed', 'cancelled')
   ),
   escrow_status text not null default 'locked' check (escrow_status in ('locked', 'released', 'refunded')),
   seal_code text,

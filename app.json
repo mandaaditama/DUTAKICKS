@@ -26,11 +26,12 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "DutaKicks membutuhkan akses foto untuk mengunggah foto kondisi kardus listing.",
+          "photosPermission": "DutaKicks membutuhkan akses foto untuk memilih foto profil atau foto listing.",
           "cameraPermission": false,
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "extra": {
       "eas": {

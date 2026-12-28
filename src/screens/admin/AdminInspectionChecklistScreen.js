@@ -15,6 +15,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Badge, Card, HeaderBar } from '../../components/UI';
 import { supabase } from '../../lib/supabase';
+import { ORDER_INSPECTION_POINTS } from '../../data/orderInspectionPoints';
 import { COLORS, FONTS, RADIUS } from '../../theme/tokens';
 
 const INSPECTION_PHOTO_BUCKET = 'admin-inspection-photos';
@@ -128,11 +129,12 @@ export default function AdminInspectionChecklistScreen({ navigation, route }) {
     }
 
     const signedRows = await Promise.all((pointRows || []).map(async (point) => {
-      if (!point.photo_path) return point;
+      const displayPoint = { ...point, title: ORDER_INSPECTION_POINTS[point.point_no - 1] || point.title };
+      if (!point.photo_path) return displayPoint;
       const { data } = await supabase.storage
         .from(INSPECTION_PHOTO_BUCKET)
         .createSignedUrl(point.photo_path, 60 * 60);
-      return { ...point, photo_url: data?.signedUrl || null };
+      return { ...displayPoint, photo_url: data?.signedUrl || null };
     }));
     setInspection(inspectionRow);
     setPoints(signedRows);
@@ -403,6 +405,7 @@ export default function AdminInspectionChecklistScreen({ navigation, route }) {
             {problemNotesMissing > 0 ? (
               <Text style={styles.problemDraftHint}>Isi catatan pada {problemNotesMissing} titik bermasalah sebelum menolak barang dan refund.</Text>
             ) : null}
+              <Text style={styles.hintText}>Kurasi dilakukan admin dengan memeriksa 27 aspek produk dan membandingkannya dengan referensi. Lampu UV, kaca pembesar, atau timbangan dapat dipakai sebagai alat bantu sesuai kebutuhan; hasilnya dinilai bersama temuan fisik lainnya.</Text>
               <Text style={styles.hintText}>Tandai setiap titik. Catatan wajib diisi untuk temuan bermasalah; foto bukti dapat ditambahkan dari kamera atau galeri.</Text>
               {feedback ? (
                 <View style={[styles.feedbackBox, feedback.type === 'error' && styles.feedbackError]}>
@@ -410,6 +413,14 @@ export default function AdminInspectionChecklistScreen({ navigation, route }) {
                   <Text style={[styles.feedbackText, feedback.type === 'error' && styles.feedbackErrorText]}>{feedback.text}</Text>
                 </View>
               ) : null}
+            </Card>
+
+            <Card style={{ marginBottom: 10 }}>
+              <Text style={styles.summaryTitle}>Alat bantu pemeriksaan</Text>
+              <Text style={styles.hintText}>Gunakan sesuai kebutuhan dan ketersediaan. Hasil alat menjadi pendukung, bukan satu-satunya dasar keputusan.</Text>
+              <Text style={styles.toolText}>• Lampu UV: membantu melihat respons bahan atau lem.</Text>
+              <Text style={styles.toolText}>• Kaca pembesar: membantu memeriksa jahitan, cetakan, dan sambungan.</Text>
+              <Text style={styles.toolText}>• Timbangan digital: membandingkan bobot jika tersedia referensi yang sesuai.</Text>
             </Card>
 
             {points.map(renderPoint)}
@@ -505,6 +516,7 @@ const styles = StyleSheet.create({
   countPass: { color: COLORS.emeraldDark },
   countProblem: { color: COLORS.crimsonDark },
   hintText: { color: COLORS.textSubtle, fontFamily: FONTS.bodyRegular, fontSize: 10, lineHeight: 15, marginTop: 10 },
+  toolText: { color: COLORS.textDark, fontFamily: FONTS.bodyRegular, fontSize: 11, lineHeight: 16, marginTop: 4 },
   pointCard: { marginTop: 8, padding: 12 },
   pointHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pointNumber: { width: 29, height: 29, borderRadius: 9, backgroundColor: COLORS.obsidian, justifyContent: 'center', alignItems: 'center' },

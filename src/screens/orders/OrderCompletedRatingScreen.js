@@ -1,5 +1,6 @@
 ﻿import React, { useState } from 'react';
 import {
+  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -14,20 +15,21 @@ import { useApp } from '../../context/AppContext';
 import { COLORS, FONTS, RADIUS } from '../../theme/tokens';
 
 const POSITIVE_TAGS = [
-  'Pengiriman Cepat âš¡',
-  'Packing Sangat Rapi ðŸ“¦',
-  'Barang 100% Sesuai âœ¨',
-  'Respon Penjual Ramah ðŸ’¬',
-  'Harga Bersaing ðŸ·ï¸',
+  'Pengiriman cepat',
+  'Packing sangat rapi',
+  'Barang sesuai deskripsi',
+  'Respons penjual ramah',
+  'Harga sesuai',
 ];
 
 export default function OrderCompletedRatingScreen({ navigation }) {
   const { activeOrder, submitReview, expPoints } = useApp();
   const [rating, setRating] = useState(5);
-  const [selectedTags, setSelectedTags] = useState(['Pengiriman Cepat âš¡', 'Barang 100% Sesuai âœ¨']);
+  const [selectedTags, setSelectedTags] = useState(['Pengiriman cepat', 'Barang sesuai deskripsi']);
   const [comment, setComment] = useState('Sepatu mulus BNIB, segel NFC & box aman!');
   const [submitted, setSubmitted] = useState(false);
-  const [homeConfirmOpen, setHomeConfirmOpen] = useState(false);
+  const [reviewSuccessOpen, setReviewSuccessOpen] = useState(false);
+  const [reviewWasDemo, setReviewWasDemo] = useState(false);
 
   function toggleTag(tag) {
     setSelectedTags((prev) =>
@@ -36,40 +38,28 @@ export default function OrderCompletedRatingScreen({ navigation }) {
   }
 
   async function handleSend() {
-    await submitReview({ rating, tags: selectedTags, comment });
+    const result = await submitReview({ rating, tags: selectedTags, comment });
+    if (result?.error) {
+      Alert.alert('Ulasan belum terkirim', result.error);
+      return;
+    }
+    setReviewWasDemo(Boolean(result?.demo));
     setSubmitted(true);
+    setReviewSuccessOpen(true);
   }
 
   return (
     <View style={styles.container}>
       <HeaderBar
         title="Transaksi Selesai"
-        subtitle={`${activeOrder.orderCode} â€¢ EXP: ${expPoints}`}
+        subtitle={`${activeOrder.orderCode} | EXP: ${expPoints}`}
         onBack={() => navigation.goBack()}
       />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-        {submitted ? (
-          <Card style={{ backgroundColor: '#ECFDF5', borderColor: COLORS.emerald, marginBottom: 14 }}>
-            <Badge label="+50 EXP DITAMBAHKAN" variant="emerald" icon="check-circle" />
-            <Text style={[styles.title, { color: COLORS.emeraldDark, marginTop: 8 }]}>
-              Ulasan Berhasil Dikirim! ðŸŽ‰
-            </Text>
-            <Text style={[styles.metaText, { color: '#065F46' }]}>
-              Terima kasih telah berkontribusi ke komunitas DutaKicks.
-            </Text>
-            <PrimaryButton
-              title="Kembali ke Beranda"
-              icon="home"
-              style={{ marginTop: 12 }}
-              onPress={() => setHomeConfirmOpen(true)}
-            />
-          </Card>
-        ) : null}
-
         <Card>
           <Badge label="SELESAI & DIVERIFIKASI" variant="emerald" icon="verified" />
-          <Text style={[styles.title, { marginTop: 8 }]}>Transaksi Sukses Diselesaikan! ðŸŽ‰</Text>
+          <Text style={[styles.title, { marginTop: 8 }]}>Transaksi berhasil diselesaikan.</Text>
           <Text style={styles.metaText}>
             Dana escrow telah dicairkan ke penjual {activeOrder.sellerHandle}.
           </Text>
@@ -129,7 +119,7 @@ export default function OrderCompletedRatingScreen({ navigation }) {
           />
 
           <PrimaryButton
-            title={submitted ? 'Ulasan Terkirim âœ“' : 'Kirim Ulasan & Klaim +50 EXP'}
+            title={submitted ? 'Ulasan berhasil dikirim' : 'Kirim ulasan dan dapatkan 50 EXP'}
             disabled={submitted}
             onPress={handleSend}
             style={{ marginTop: 14 }}
@@ -137,27 +127,23 @@ export default function OrderCompletedRatingScreen({ navigation }) {
         </Card>
       </ScrollView>
 
-      <Modal visible={homeConfirmOpen} transparent animationType="fade">
+      <Modal visible={reviewSuccessOpen} transparent animationType="fade" onRequestClose={() => setReviewSuccessOpen(false)}>
         <View style={styles.modalBackdrop}>
           <Card style={styles.modalCard}>
-            <Text style={styles.title}>Kembali ke Beranda?</Text>
-            <Text style={[styles.metaText, { marginVertical: 8 }]}>
-              Sesi transaksi {activeOrder.orderCode} telah tersimpan aman dalam riwayat pesanan Anda.
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-              <OutlineButton title="Batal" onPress={() => setHomeConfirmOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton
-                title="Ya, Beranda"
-                onPress={() => {
-                  setHomeConfirmOpen(false);
-                  navigation.navigate('KatalogTab');
-                }}
-                style={{ flex: 1 }}
-              />
+            <View style={styles.successIcon}>
+              <MaterialIcons name="check" size={28} color={COLORS.emeraldDark} />
             </View>
+            <Text style={[styles.title, { textAlign: 'center', marginTop: 12 }]}>Ulasan berhasil dikirim</Text>
+            <Text style={[styles.metaText, { textAlign: 'center', marginTop: 5 }]}>
+              {reviewWasDemo
+                ? 'Mode demo: 50 EXP hanya tersimpan selama sesi ini.'
+                : '50 EXP sudah ditambahkan ke profil Anda.'}
+            </Text>
+            <PrimaryButton title="Selesai" onPress={() => setReviewSuccessOpen(false)} style={{ marginTop: 16 }} />
           </Card>
         </View>
       </Modal>
+
     </View>
   );
 }
@@ -205,4 +191,5 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   modalCard: { padding: 20 },
+  successIcon: { width: 52, height: 52, borderRadius: RADIUS.full, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.emeraldSoft },
 });

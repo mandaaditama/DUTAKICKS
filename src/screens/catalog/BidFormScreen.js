@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Badge, Card, HeaderBar, PriceText, PrimaryButton } from '../../components/UI';
+import PaymentMethodSelector from '../../components/PaymentMethodSelector';
 import { useApp } from '../../context/AppContext';
 import { COLORS, FONTS, RADIUS, formatRp } from '../../theme/tokens';
 
@@ -37,6 +38,7 @@ export default function BidFormScreen({ route, navigation }) {
     listingPrice ? String(Math.max(1, listingPrice - 50000)) : '2200000'
   );
   const [validityDays, setValidityDays] = useState(3);
+  const [paymentMethod, setPaymentMethod] = useState('BCA Virtual Account');
   const [submitting, setSubmitting] = useState(false);
   const [successBid, setSuccessBid] = useState(null);
   const [submissionError, setSubmissionError] = useState('');
@@ -58,7 +60,7 @@ export default function BidFormScreen({ route, navigation }) {
         euSize: sizeObj?.eu || 'EU 42',
         amount: numericBid,
         validityDays,
-        paymentMethod: 'BCA Virtual Account',
+        paymentMethod,
       });
       if (created.error) {
         setSubmissionError(created.error);
@@ -204,6 +206,12 @@ export default function BidFormScreen({ route, navigation }) {
               );
             })}
           </ScrollView>
+        </Card>
+
+        <Card style={{ marginBottom: 14 }}>
+          <Text style={styles.label}>Metode pembayaran</Text>
+          <Text style={[styles.metaLabel, { marginBottom: 10 }]}>Pilih rekening bank atau e-wallet. Pembayaran saat ini masih simulasi.</Text>
+          <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
         </Card>
 
         {/* Zero Hidden Fees */}

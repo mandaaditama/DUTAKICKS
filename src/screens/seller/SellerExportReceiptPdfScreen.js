@@ -10,8 +10,8 @@ export default function SellerExportReceiptPdfScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <HeaderBar
-        title="Ekspor Struk Transfer PDF"
-        subtitle="SHA-256 Terotentikasi • Enkripsi Perbankan"
+        title="DutaKicks"
+        showBrandMark={false}
         onBack={() => navigation.goBack()}
       />
 

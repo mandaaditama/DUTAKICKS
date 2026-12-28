@@ -66,7 +66,7 @@ export default function BidSuccessNotificationScreen({ route, navigation }) {
             Proteksi Dana DutaPay Escrow
           </Text>
           <Text style={[styles.metaText, { color: '#065F46', lineHeight: 18 }]}>
-            Saldo Anda tidak akan ditarik sebelum penjual menyetujui tawaran dan produk lolos uji autentikasi 27 titik di laboratorium DutaKicks.
+            Saldo Anda tidak akan ditarik sebelum penjual menyetujui tawaran dan produk lolos pemeriksaan fisik 27 titik oleh admin DutaKicks.
           </Text>
         </Card>
 
